@@ -76,6 +76,7 @@ QUEUE_CONNECTION=database
 
 TRUSTED_PROXIES=*
 FILESYSTEM_DISK=local
+TASKS_PRIVATE_STORAGE_PATH=/mnt/tasks-private
 ```
 
 Use os valores de host, porta, banco e usuário fornecidos pelo projeto
@@ -141,15 +142,20 @@ e política de reinício definidas antes de habilitar o dispatch.
 
 ## Arquivos enviados
 
-O Cloud Run possui filesystem efêmero. O projeto agora tem anexos de tarefas e
-eles usam explicitamente o disco `local`; portanto **não habilite uploads em
-produção até definir armazenamento persistente externo**. Sem isso, anexos podem
-desaparecer ao reiniciar ou trocar uma instância.
+No Cloud Run, monte um compartilhamento NFS persistente, como o Filestore, em
+`/mnt/tasks-private` e conecte o serviço à VPC do compartilhamento. O disco
+`local` usa o caminho configurado em `TASKS_PRIVATE_STORAGE_PATH` para anexos,
+documentos e uploads temporários. O diretório deve ser gravável pelo usuário
+`www-data` (UID 33 na imagem). O serviço exige essa configuração ao iniciar no
+Cloud Run.
 
-Esta é uma pendência bloqueadora conhecida, documentada para evitar uma falsa
-sensação de persistência. Uma próxima etapa deve escolher e implementar um disco
-externo (por exemplo, Cloud Storage com integração Flysystem e permissões de
-conta de serviço), então atualizar o fluxo de upload/download e seus testes.
+Para migrar uma instalação existente, copie o conteúdo de `storage/app/private`
+para o compartilhamento antes de mudar o tráfego. Preserve os caminhos relativos
+`task-attachments/` e `team-documents/` referenciados no banco. Inclua o
+compartilhamento na rotina de backup junto ao PostgreSQL.
+
+Consulte [a configuração de volumes NFS no Cloud Run](https://docs.cloud.google.com/run/docs/configuring/services/nfs-volume-mounts).
+Cada download em ZIP aceita até 100 documentos e 100 MB.
 
 ## Build e deploy futuro
 
@@ -162,8 +168,11 @@ gcloud run deploy tasks \
   --image REGION-docker.pkg.dev/PROJECT/tasks/tasks:TAG \
   --region REGION \
   --port 8080 \
+  --execution-environment gen2 \
+  --network NETWORK --subnet SUBNET \
+  --add-volume=mount-path=/mnt/tasks-private,type=nfs,location=NFS_IP:/NFS_EXPORT \
   --set-secrets APP_KEY=tasks-app-key:latest,DB_PASSWORD=tasks-db-password:latest \
-  --set-env-vars APP_ENV=production,APP_DEBUG=false,APP_URL=https://SEU_DOMINIO,LOG_CHANNEL=stderr,LOG_LEVEL=info,DB_CONNECTION=pgsql,DB_HOST=HOST,DB_PORT=5432,DB_DATABASE=DATABASE,DB_USERNAME=USERNAME,DB_SSLMODE=require,SESSION_DRIVER=database,SESSION_SECURE_COOKIE=true,CACHE_STORE=database,QUEUE_CONNECTION=database,TRUSTED_PROXIES=*
+  --set-env-vars APP_ENV=production,APP_DEBUG=false,APP_URL=https://SEU_DOMINIO,LOG_CHANNEL=stderr,LOG_LEVEL=info,DB_CONNECTION=pgsql,DB_HOST=HOST,DB_PORT=5432,DB_DATABASE=DATABASE,DB_USERNAME=USERNAME,DB_SSLMODE=require,SESSION_DRIVER=database,SESSION_SECURE_COOKIE=true,CACHE_STORE=database,QUEUE_CONNECTION=database,TRUSTED_PROXIES=*,TASKS_PRIVATE_STORAGE_PATH=/mnt/tasks-private
 ```
 
 O comando não é executado por este repositório nem por CI nesta etapa. Configure
@@ -185,7 +194,6 @@ regularmente a restauração em ambiente separado.
 
 ## Limites e melhorias futuras
 
-- implementar armazenamento externo antes de uploads em produção;
 - avaliar worker somente quando houver jobs reais e métricas de fila;
 - considerar convites em substituição ao registro público;
 - estabelecer alertas para erros, latência, saturação de conexões PostgreSQL e

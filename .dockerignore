@@ -8,10 +8,15 @@
 node_modules
 vendor
 public/build
+public/hot
+public/storage
+storage/app
+storage/*.key
 storage/logs
 storage/framework/cache
 storage/framework/sessions
 storage/framework/testing
+storage/framework/views
 bootstrap/cache/*.php
 !bootstrap/cache/.gitignore
 tests
@@ -24,3 +29,4 @@ docs
 compose.yaml
 docker-compose*.yml
 tarefas_para_codex.json
+auth.json

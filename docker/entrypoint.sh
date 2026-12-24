@@ -16,6 +16,17 @@ if [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then
     exit 1
 fi
 
+if [ -n "${K_SERVICE:-}" ] && [ -z "${TASKS_PRIVATE_STORAGE_PATH:-}" ]; then
+    echo "TASKS_PRIVATE_STORAGE_PATH must point to a persistent volume on Cloud Run." >&2
+    exit 1
+fi
+
+if [ -n "${TASKS_PRIVATE_STORAGE_PATH:-}" ] &&
+    ! su -s /bin/sh www-data -c 'test -d "$TASKS_PRIVATE_STORAGE_PATH" && test -w "$TASKS_PRIVATE_STORAGE_PATH"'; then
+    echo "TASKS_PRIVATE_STORAGE_PATH must be a directory writable by www-data." >&2
+    exit 1
+fi
+
 sed -i "s/^Listen 80$/Listen $port/; s/8080/$port/g" \
     /etc/apache2/ports.conf \
     /etc/apache2/sites-enabled/tasks.conf
