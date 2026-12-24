@@ -7,7 +7,14 @@ Aplicação Laravel 12 + Livewire 3 para organizar o trabalho de qualquer organi
 
 - equipes;
 - categorias;
-- tarefas (`Task`).
+- tarefas (`Task`);
+- avisos gerais e alertas de tarefas em atraso;
+- documentos compartilhados por equipe.
+
+Abra **Avisos** pelo menu lateral para ver tarefas com prazo vencido nas equipes às quais você tem acesso. A data de vencimento conta como dia válido. Administradores também podem publicar comunicados gerais no mural.
+O número ao lado de **Avisos** soma os comunicados publicados e as tarefas vencidas visíveis para a sessão.
+
+Em **Documentos**, ao lado do botão do menu lateral, membros autenticados podem criar pastas e enviar ou baixar arquivos na biblioteca da equipe atual.
 
 O projeto hoje usa uma Clean Architecture pragmática:
 
@@ -85,7 +92,7 @@ Regras atuais:
 - usuário de equipe não acessa área administrativa;
 - usuário de equipe só acessa e manipula tarefas das equipes às quais pertence;
 - categoria usada em uma tarefa deve pertencer à mesma equipe.
-- equipes com usuários, categorias ou tarefas ativas não podem ser excluídas;
+- equipes com usuários, categorias, tarefas ativas, pastas ou documentos não podem ser excluídas;
 - categorias com tarefas ativas não podem ser movidas entre equipes nem excluídas;
 - mudanças de status de tarefa passam exclusivamente por `ChangeTaskStatus` e geram histórico.
 
