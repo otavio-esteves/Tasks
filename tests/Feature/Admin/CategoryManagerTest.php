@@ -102,6 +102,45 @@ class CategoryManagerTest extends TestCase
             ->set('form.categoryId', $category->id)->assertSet('form.checklistItems', []);
     }
 
+    public function test_concurrent_checklist_edits_preserve_the_first_save_and_the_second_draft(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $category = Category::factory()->create(['default_checklist' => ['Original']]);
+        $first = Livewire::actingAs($admin)->test(CategoryManager::class)->call('edit', $category->id);
+        $second = Livewire::actingAs($admin)->test(CategoryManager::class)->call('edit', $category->id);
+
+        $first->set('form.defaultChecklist', 'Primeira edição')->call('store')->assertHasNoErrors();
+        $second->set('form.defaultChecklist', 'Segunda edição')->call('store')
+            ->assertHasErrors('form.defaultChecklist')->assertSee('Outra edição alterou o checklist')
+            ->assertSet('form.defaultChecklist', 'Segunda edição')->assertSet('isModalOpen', true);
+        $this->assertSame(['Primeira edição'], $category->refresh()->default_checklist);
+
+        $second->set('form.defaultChecklist', 'Original')->set('form.description', 'Descrição independente')
+            ->call('store')->assertHasNoErrors();
+        $this->assertSame(['Primeira edição'], $category->refresh()->default_checklist);
+        $this->assertSame('Descrição independente', $category->description);
+    }
+
+    public function test_independent_category_edits_are_merged_and_conflicting_names_are_rejected(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $category = Category::factory()->create(['name' => 'Original', 'description' => 'Antiga']);
+        $first = Livewire::actingAs($admin)->test(CategoryManager::class)->call('edit', $category->id);
+        $second = Livewire::actingAs($admin)->test(CategoryManager::class)->call('edit', $category->id);
+        $third = Livewire::actingAs($admin)->test(CategoryManager::class)->call('edit', $category->id);
+
+        $first->set('form.name', 'Nome atualizado')->set('form.description', 'Nova descrição')
+            ->call('store')->assertHasNoErrors();
+        $second->set('form.defaultChecklist', 'Modelo atualizado')->call('store')->assertHasNoErrors();
+        $third->set('form.name', 'Outro nome')->call('store')->assertHasErrors('form.conflict')
+            ->assertSet('form.name', 'Outro nome');
+
+        $this->assertSame('Nome atualizado', $category->refresh()->name);
+        $this->assertSame('nome-atualizado', $category->slug);
+        $this->assertSame('Nova descrição', $category->description);
+        $this->assertSame(['Modelo atualizado'], $category->default_checklist);
+    }
+
     public function test_checklist_limits_reject_invalid_labels_without_changing_the_category(): void
     {
         $admin = User::factory()->admin()->create();

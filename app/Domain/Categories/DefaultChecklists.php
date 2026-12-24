@@ -122,6 +122,18 @@ final class DefaultChecklists
         return array_values(array_filter(array_map('trim', $lines), fn (string $label) => $label !== ''));
     }
 
+    /**
+     * @param  list<string>  $original
+     * @param  list<string>  $current
+     * @param  list<string>  $submitted
+     */
+    public static function ensureUnchanged(array $original, array $current, array $submitted): void
+    {
+        if ($current !== $original && $current !== $submitted) {
+            throw new InvalidCategoryChecklist('Outra edição alterou o checklist. Reabra a categoria para conferir a versão atual.');
+        }
+    }
+
     /** @param list<string> $labels */
     public static function validate(array $labels): void
     {

@@ -7,7 +7,9 @@ namespace App\Application\Categories\Data;
  */
 abstract readonly class CategoryMutationData
 {
-    /** @param list<string>|null $defaultChecklist */
+    /**
+     * @param  list<string>|null  $defaultChecklist
+     */
     public function __construct(
         public string $name,
         public int $teamId,

@@ -4,6 +4,7 @@ namespace App\Application\Categories;
 
 use App\Application\Categories\Contracts\CategoryRepository;
 use App\Application\Categories\Data\CategoryMutationData;
+use App\Application\Categories\Data\UpdateCategoryData;
 use App\Domain\Categories\DefaultChecklists;
 use App\Domain\Categories\Exceptions\CategoryHasActiveTasks;
 use App\Domain\Categories\Exceptions\CategorySlugAlreadyExists;
@@ -17,9 +18,13 @@ class SaveCategory
         private readonly GetCategory $getCategory,
     ) {}
 
-    public function handle(?int $categoryId, CategoryMutationData $data): Category
+    public function handle(?int $categoryId, CategoryMutationData $data, ?UpdateCategoryData $original = null): Category
     {
         $category = $categoryId === null ? null : $this->getCategory->handle($categoryId);
+        if ($original !== null && $data instanceof UpdateCategoryData && $category !== null) {
+            $data = $data->mergeChanges($original, $category);
+        }
+
         $slug = Str::slug($data->name);
 
         if ($data->defaultChecklist !== null) {

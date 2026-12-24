@@ -143,9 +143,10 @@
 
                 <form wire:submit="store">
                     <div class="space-y-4 p-4 sm:px-5 sm:py-5">
+                        @error('form.conflict') <p role="alert" class="text-sm text-destructive">{{ $message }}</p> @enderror
                         <div class="space-y-1.5">
                             <label for="category-team" class="text-xs font-medium text-foreground">Equipe responsável</label>
-                            <x-system-select id="category-team" model="form.team_id" :value="$form->team_id" :options="$teams->pluck('name', 'id')->all()" placeholder="Selecione uma equipe..." icon="users-three" />
+                            <x-system-select id="category-team" :deferred="true" model="form.team_id" :value="$form->team_id" :options="$teams->pluck('name', 'id')->all()" placeholder="Selecione uma equipe..." icon="users-three" />
                             @error('form.team_id') <p class="text-xs text-destructive">{{ $message }}</p> @enderror
                         </div>
 
@@ -170,7 +171,7 @@
                                 class="w-full resize-y rounded-md border border-input bg-muted/50 px-3 py-2 text-sm shadow-sm outline-none focus:border-ring focus:bg-background focus:ring-1 focus:ring-ring"></textarea>
                             <p id="category-checklist-help" class="text-xs text-muted-foreground">
                                 Uma etapa por linha. Até 100 etapas de 255 caracteres. As alterações valem para novas tarefas.
-                                @if ($form->selected_id && $form->originalChecklist !== '')
+                                @if ($form->selected_id && !empty($form->original['default_checklist']))
                                     Para remover o modelo, apague todas as linhas e salve.
                                 @endif
                             </p>

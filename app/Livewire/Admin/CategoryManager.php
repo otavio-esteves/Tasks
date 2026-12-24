@@ -7,6 +7,7 @@ use App\Application\Categories\GetCategory;
 use App\Application\Categories\Queries\ListCategories;
 use App\Application\Categories\SaveCategory;
 use App\Application\Teams\Queries\ListTeamOptions;
+use App\Domain\Categories\Exceptions\CategoryEditConflict;
 use App\Domain\Categories\Exceptions\CategoryHasActiveTasks;
 use App\Domain\Categories\Exceptions\CategoryNotFound;
 use App\Domain\Categories\Exceptions\CategorySlugAlreadyExists;
@@ -81,6 +82,8 @@ class CategoryManager extends Component
             $this->form->reset();
         } catch (ValidationException $e) {
             throw $e;
+        } catch (CategoryEditConflict $e) {
+            $this->addError('form.conflict', $e->getMessage());
         } catch (InvalidCategoryChecklist $e) {
             $this->addError('form.defaultChecklist', $e->getMessage());
         } catch (CategoryHasActiveTasks $e) {

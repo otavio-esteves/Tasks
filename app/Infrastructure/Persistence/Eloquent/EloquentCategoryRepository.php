@@ -5,8 +5,11 @@ namespace App\Infrastructure\Persistence\Eloquent;
 use App\Application\Categories\Contracts\CategoryRepository;
 use App\Application\Categories\Data\CategoryMutationData;
 use App\Domain\Categories\DefaultChecklists;
+use App\Domain\Categories\Exceptions\CategoryEditConflict;
+use App\Domain\Categories\Exceptions\CategoryNotFound;
 use App\Models\Category;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 
 class EloquentCategoryRepository implements CategoryRepository
 {
@@ -48,20 +51,31 @@ class EloquentCategoryRepository implements CategoryRepository
 
     public function save(?Category $category, CategoryMutationData $data, string $slug): Category
     {
-        $category ??= new Category;
-        if ($data->defaultChecklist !== null) {
-            $category->default_checklist = $data->defaultChecklist;
-        } elseif ($category->default_checklist === null && (! $category->exists || $category->slug !== $slug)) {
-            $category->default_checklist = DefaultChecklists::BY_SLUG[$slug] ?? null;
-        }
+        return DB::transaction(function () use ($category, $data, $slug): Category {
+            if ($category === null) {
+                $category = new Category;
+            } else {
+                $locked = Category::query()->lockForUpdate()->find($category->id) ?? throw new CategoryNotFound;
+                if ($locked->getRawOriginal() !== $category->getRawOriginal()) {
+                    throw new CategoryEditConflict;
+                }
+                $category = $locked;
+            }
 
-        $category->fill([
-            ...$data->toPersistenceArray(),
-            'slug' => $slug,
-        ]);
-        $category->save();
+            if ($data->defaultChecklist !== null) {
+                $category->default_checklist = $data->defaultChecklist;
+            } elseif ($category->default_checklist === null && (! $category->exists || $category->slug !== $slug)) {
+                $category->default_checklist = DefaultChecklists::BY_SLUG[$slug] ?? null;
+            }
 
-        return $category->refresh();
+            $category->fill([
+                ...$data->toPersistenceArray(),
+                'slug' => $slug,
+            ]);
+            $category->save();
+
+            return $category->refresh();
+        });
     }
 
     public function delete(Category $category): void

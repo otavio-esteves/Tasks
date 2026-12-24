@@ -4,6 +4,7 @@ namespace Tests\Feature\Tasks;
 
 use App\Application\Categories\Data\CreateCategoryData;
 use App\Application\Categories\SaveCategory;
+use App\Livewire\Admin\CategoryManager;
 use App\Livewire\Team\TaskManager;
 use App\Models\Category;
 use App\Models\Task;
@@ -71,6 +72,23 @@ class DefaultCategoryChecklistTest extends TestCase
         $this->assertCount(24, $missing->refresh()->default_checklist);
         $this->assertSame(['Etapa própria'], $custom->refresh()->default_checklist);
         $this->assertNull($deleted->refresh()->default_checklist);
+    }
+
+    public function test_open_task_panel_reads_the_latest_checklist_when_a_category_is_selected(): void
+    {
+        $team = Team::factory()->create();
+        $user = User::factory()->forTeam($team)->create();
+        $category = Category::factory()->for($team)->create(['default_checklist' => ['Etapa antiga']]);
+        $panel = Livewire::actingAs($user)->test(TaskManager::class, ['team' => $team]);
+
+        $admin = User::factory()->admin()->create();
+        Livewire::actingAs($admin)->test(CategoryManager::class)->call('edit', $category->id)
+            ->set('form.defaultChecklist', 'Etapa atual')->call('store')->assertHasNoErrors();
+        $this->actingAs($user);
+        $panel->set('form.title', 'Nova vistoria')->set('form.categoryId', $category->id)
+            ->assertSet('form.checklistItems.0.label', 'Etapa atual')
+            ->call('save')->assertHasNoErrors();
+        $this->assertSame(['Etapa atual'], $category->tasks()->sole()->checklistItems()->pluck('label')->all());
     }
 
     public function test_task_creation_prefills_and_allows_customizing_the_selected_category_checklist(): void

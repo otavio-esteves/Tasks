@@ -13,6 +13,7 @@ use Livewire\Form;
 
 class CategoryForm extends Form
 {
+    #[Locked]
     public ?int $selected_id = null;
 
     #[Validate('required|string|min:3|max:255')]
@@ -28,7 +29,7 @@ class CategoryForm extends Form
     public string $defaultChecklist = '';
 
     #[Locked]
-    public string $originalChecklist = '';
+    public array $original = [];
 
     public function setCategory(Category $category): void
     {
@@ -37,7 +38,12 @@ class CategoryForm extends Form
         $this->team_id = $category->team_id;
         $this->description = $category->description;
         $this->defaultChecklist = implode("\n", $category->default_checklist ?? []);
-        $this->originalChecklist = $this->defaultChecklist;
+        $this->original = [
+            'name' => $category->name,
+            'team_id' => $category->team_id,
+            'description' => $category->description,
+            'default_checklist' => $category->default_checklist ?? [],
+        ];
     }
 
     public function save(SaveCategory $saveCategory): void
@@ -46,16 +52,17 @@ class CategoryForm extends Form
         $this->validate();
 
         $labels = DefaultChecklists::fromText($this->defaultChecklist);
+        $original = $this->selected_id ? UpdateCategoryData::fromArray($this->original) : null;
         $values = [
             'name' => $this->name,
             'team_id' => $this->team_id,
             'description' => $this->description,
-            'default_checklist' => $labels === DefaultChecklists::fromText($this->originalChecklist) ? null : $labels,
+            'default_checklist' => $labels === ($original->defaultChecklist ?? []) ? null : $labels,
         ];
         $data = $this->selected_id
             ? UpdateCategoryData::fromArray($values)
             : CreateCategoryData::fromArray($values);
 
-        $saveCategory->handle($this->selected_id, $data);
+        $saveCategory->handle($this->selected_id, $data, $original);
     }
 }
