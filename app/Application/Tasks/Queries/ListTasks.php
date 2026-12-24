@@ -12,10 +12,10 @@ class ListTasks
     ) {}
 
     /**
-     * @param  array{category_id?:int|null,assignee_id?:int|null,status?:string|null,urgent?:bool|null,quick_filter?:'pending'|'urgent'|'in_progress'|'completed'|'overdue'|null,indicator_start_date?:string|null,indicator_end_date?:string|null,indicator_grouping?:'daily'|'weekly'|'monthly'|'yearly'|null}  $filters
+     * @param  array{category_id?:int|null,assignee_id?:int|null,status?:string|null,statuses?:list<string>,urgent?:bool|null,quick_filter?:'pending'|'urgent'|'in_progress'|'completed'|'overdue'|null,indicator_start_date?:string|null,indicator_end_date?:string|null,indicator_grouping?:'daily'|'weekly'|'monthly'|'yearly'|null}  $filters
      */
-    public function handle(int $teamId, string $search = '', array $filters = [], int $perPage = 15): TaskListResult
+    public function handle(int $teamId, string $search = '', array $filters = [], int $perPage = 15, bool $includePeriods = true): TaskListResult
     {
-        return $this->tasks->listForTeam($teamId, $search, $filters, $perPage);
+        return $this->tasks->listForTeam($teamId, $search, $filters, $perPage, $includePeriods);
     }
 }

@@ -2,14 +2,17 @@
      wire:ignore.self
      x-data="{ 
         sidebarOpen: false,
-        panelView: 'tasks',
+        panelView: @js($activePanel),
+        publicVisitor: @js($isPublicVisitor),
         indicatorChart: 'pie',
         setPanelView(view) {
-            if (!['tasks', 'my-work', 'indicators', 'reports'].includes(view)) {
+            if (!['tasks', 'my-work', 'announcements', 'documents', 'indicators', 'reports'].includes(view)
+                || (this.publicVisitor && ['my-work', 'reports'].includes(view))) {
                 return;
             }
 
             this.panelView = view;
+            this.$wire.selectPanel(view, view === 'indicators');
 
             const url = new URL(window.location.href);
 
@@ -25,7 +28,57 @@
         systemSettingsOpen: false,
         filterOpen: false,
         reportConfigOpen: false,
-        modalOpen: false, 
+        modalOpen: false,
+        taskModalClosing: false,
+        taskModalCloseError: '',
+        pendingTaskModal: null,
+        checklist: taskChecklist($wire),
+        openTaskModal(taskId = null, showImmediately = true) {
+            if (this.taskModalClosing) {
+                this.pendingTaskModal = { taskId, showImmediately };
+                return;
+            }
+
+            if (taskId === null) {
+                this.$wire.resetForm();
+            } else {
+                this.$wire.edit(taskId);
+            }
+
+            if (showImmediately) {
+                this.mode = taskId === null ? 'create' : 'edit';
+                this.modalView = 'details';
+                this.modalOpen = true;
+            }
+        },
+        async closeTaskModal() {
+            if (!this.modalOpen || this.taskModalClosing) return;
+
+            this.taskModalClosing = true;
+            this.taskModalCloseError = '';
+            this.modalOpen = false;
+
+            if (this.checklist.settled && !await this.checklist.settled) {
+                this.finishTaskModalClose(this.checklist.error);
+                this.taskModalCloseError = '';
+                return;
+            }
+
+            this.$wire.form.newChecklistItem = this.checklist.draft;
+            this.$wire.closeModal().then(result => this.finishTaskModalClose(result));
+        },
+        finishTaskModalClose(result) {
+            this.taskModalClosing = false;
+            const pending = this.pendingTaskModal;
+            this.pendingTaskModal = null;
+
+            if (result !== true) {
+                this.taskModalCloseError = result || 'Não foi possível fechar a tarefa. Tente novamente.';
+                this.modalOpen = true;
+            } else if (pending) {
+                this.openTaskModal(pending.taskId, pending.showImmediately);
+            }
+        },
         settingsOpen: false,
         settingsTab: 'profile',
         selectedTheme: ['light', 'dark'].includes(localStorage.getItem('theme')) ? localStorage.getItem('theme') : 'system',
@@ -48,7 +101,14 @@
         const mobileView = window.matchMedia('(max-width: 767px)');
         const restorePanelView = () => {
             const view = new URLSearchParams(window.location.search).get('view');
-            panelView = ['my-work', 'indicators', 'reports'].includes(view) ? view : 'tasks';
+            const views = publicVisitor
+                ? ['announcements', 'documents', 'indicators']
+                : ['my-work', 'announcements', 'documents', 'indicators', 'reports'];
+            const nextPanel = views.includes(view) ? view : 'tasks';
+            if (panelView !== nextPanel) {
+                panelView = nextPanel;
+                $wire.selectPanel(nextPanel);
+            }
         };
         const enforceCardView = () => {
             if (mobileView.matches) {
@@ -57,6 +117,7 @@
             }
         };
         restorePanelView();
+        $watch('sidebarOpen', open => { if (open) $wire.refreshNotifications(); });
         const requestedTask = Number(new URLSearchParams(window.location.search).get('task'));
         if (Number.isSafeInteger(requestedTask) && requestedTask > 0) {
             const url = new URL(window.location.href);
@@ -68,15 +129,21 @@
         mobileView.addEventListener('change', enforceCardView);
         window.addEventListener('popstate', restorePanelView);
         setTheme(selectedTheme);
+        $wire.$hook('commit', ({ commit, fail }) => {
+            if (commit.calls.some(call => call.method === 'closeModal')) {
+                fail(() => finishTaskModalClose(false));
+            }
+        });
+        $wire.$hook('commit', event => checklist.observe(event));
      "
      x-on:open-task-modal.window="modalOpen = true; modalView = $event.detail.view || 'details'; mode = $event.detail.mode"
-     x-on:task-saved.window="modalOpen = false"
-     x-on:task-modal-closed.window="modalOpen = false"
+     x-on:task-saved.window="modalOpen = false; checklist.resetDraft()"
+     x-on:task-modal-closed.window="modalOpen = false; checklist.resetDraft()"
      x-on:keydown.escape.window="
         if (reportConfigOpen) {
             reportConfigOpen = false;
         } else if (modalOpen) {
-            $wire.closeModal();
+            closeTaskModal();
         } else if (systemSettingsOpen) {
             systemSettingsOpen = false;
         } else if (settingsOpen) {
@@ -87,6 +154,40 @@
             filterOpen = false;
         }
      ">
+
+    @php
+        $canManageOwnAccount = auth()->user()->can('manageOwnAccount', \App\Models\User::class);
+    @endphp
+
+    @if (session()->get('public_access_authenticated'))
+        <dialog wire:ignore
+            x-data
+            x-init="if (!sessionStorage.getItem('tasks.publicLoginDismissed')) $el.showModal()"
+            x-on:close="sessionStorage.setItem('tasks.publicLoginDismissed', '1')"
+            x-on:keydown.escape.stop
+            aria-labelledby="public-login-title"
+            aria-describedby="public-login-description"
+            class="fixed inset-0 m-auto h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-shadcn border border-border bg-background p-0 text-foreground shadow-lg backdrop:bg-zinc-950/55 backdrop:backdrop-blur-[2px]">
+            <div class="px-5 pb-6 pt-7 text-center sm:px-7">
+                <span class="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-md border border-border bg-muted text-foreground" aria-hidden="true">
+                    <i class="ph-duotone ph-sign-in text-2xl leading-none"></i>
+                </span>
+                <h2 id="public-login-title" tabindex="-1" autofocus class="text-xl font-semibold leading-tight tracking-tight outline-none">Deseja fazer login?</h2>
+                <p id="public-login-description" class="mt-2 text-sm leading-relaxed text-muted-foreground">Você pode continuar como visitante.</p>
+            </div>
+
+            <form method="dialog" class="grid grid-cols-2 gap-3 border-t border-border bg-muted/30 px-5 py-4 sm:px-7">
+                <button type="submit"
+                    class="inline-flex min-h-11 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
+                    Não
+                </button>
+                <a href="{{ route('login') }}"
+                    class="inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-3 text-center text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
+                    Fazer login
+                </a>
+            </form>
+        </dialog>
+    @endif
 
     <div id="sidebarOverlay" 
         x-show="sidebarOpen"
@@ -102,6 +203,7 @@
 
     <aside id="sidebar"
         class="fixed left-0 top-0 z-50 flex h-[100dvh] w-[calc(100vw-1rem)] max-w-[23.4rem] transform-gpu flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-lg transition-transform duration-300 ease-out motion-reduce:transition-none sm:w-[23.4rem]"
+        :inert="!sidebarOpen"
         :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'">
         
         <div class="flex shrink-0 items-center justify-between border-b border-sidebar-border bg-sidebar p-2.5">
@@ -119,12 +221,14 @@
             <div>
                 <h3 class="mb-2 px-3 text-[10px] font-medium text-muted-foreground">Geral</h3>
                 <nav class="space-y-0.5">
+                    @if (! $isPublicVisitor)
                     <button type="button" data-testid="my-work-view-trigger" x-on:click="setPanelView('my-work'); sidebarOpen = false"
                         class="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         :class="panelView === 'my-work' ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'">
                         <i class="ph-duotone ph-user-focus text-lg" aria-hidden="true"></i>
                         Meu Trabalho
                     </button>
+                    @endif
 
                     <button type="button" x-on:click="setPanelView('tasks'); sidebarOpen = false"
                         class="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors"
@@ -133,8 +237,20 @@
                         Tarefas
                     </button>
 
+                    <button type="button" data-testid="announcements-view-trigger" x-on:click="setPanelView('announcements'); sidebarOpen = false"
+                        class="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        :class="panelView === 'announcements' ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'"
+                        :aria-current="panelView === 'announcements' ? 'page' : null">
+                        <i class="ph-duotone ph-megaphone text-lg" aria-hidden="true"></i>
+                        <span>Avisos</span>
+                        @if ($notificationCount > 0)
+                            <span data-testid="notification-count" aria-hidden="true"
+                                class="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-none text-destructive-foreground tabular-nums">{{ $notificationCount }}</span>
+                            <span class="sr-only">{{ trans_choice('{1} :count notificação|[2,*] :count notificações', $notificationCount) }}</span>
+                        @endif
+                    </button>
+
                     <button type="button" data-testid="indicators-view-trigger"
-                        wire:click="openIndicators"
                         x-on:click="setPanelView('indicators'); sidebarOpen = false"
                         class="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors"
                         :class="panelView === 'indicators' ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'">
@@ -142,12 +258,14 @@
                         Indicadores
                     </button>
 
+                    @if (! $isPublicVisitor)
                     <button type="button" data-testid="reports-view-trigger" x-on:click="setPanelView('reports'); sidebarOpen = false"
                         class="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors"
                         :class="panelView === 'reports' ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'">
                         <i class="ph-duotone ph-scroll text-lg"></i>
                         <span class="text-left">Relatórios</span>
                     </button>
+                    @endif
                 </nav>
             </div>
 
@@ -211,32 +329,29 @@
             @endif
         </div>
 
-        <div class="shrink-0 border-t border-sidebar-border bg-sidebar px-3 py-2">
+        <div class="shrink-0 space-y-1 border-t border-sidebar-border bg-sidebar px-3 py-2">
             @unless (auth()->user()->isAdmin())
-                <div class="mb-2 border-b border-sidebar-border pb-2">
-                    <h3 class="mb-1 px-2.5 text-[10px] font-medium text-muted-foreground">Acesso</h3>
-                    <nav>
-                        <button type="button" data-testid="administrator-login-trigger" wire:click="administratorLogin"
-                            class="flex w-full items-center gap-3 rounded-md px-2.5 py-1.5 text-left text-xs font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
-                            <i class="ph-duotone ph-lock-key-open text-base" aria-hidden="true"></i>
-                            <span>Administrador</span>
-                        </button>
-                    </nav>
-                </div>
+                <button type="button" data-testid="login-trigger" wire:click="openLogin"
+                    class="flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
+                    <i class="ph-duotone ph-sign-in text-lg" aria-hidden="true"></i>
+                    <span>Login</span>
+                </button>
             @endunless
-            <button x-on:click="settingsOpen = true; sidebarOpen = false"
-                class="group flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left transition-colors hover:bg-sidebar-accent">
-                <div class="flex h-8 w-8 items-center justify-center rounded-md bg-sidebar-accent text-xs font-medium text-sidebar-accent-foreground">
-                    {{ \Illuminate\Support\Str::of(auth()->user()->name)->explode(' ')->take(2)->map(fn ($part) => \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr($part, 0, 1)))->implode('') }}
-                </div>
-                <div class="flex flex-col min-w-0">
-                    <span class="truncate text-xs font-medium text-sidebar-accent-foreground">
-                        {{ auth()->user()->name }}
-                    </span>
-                    <span class="text-[10px] text-muted-foreground">Configurações</span>
-                </div>
-                <i class="ph ph-gear ml-auto mt-0.5 text-muted-foreground group-hover:text-sidebar-accent-foreground"></i>
-            </button>
+            @if ($canManageOwnAccount)
+                <button x-on:click="settingsOpen = true; sidebarOpen = false"
+                    class="group flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left transition-colors hover:bg-sidebar-accent">
+                    <div class="flex h-8 w-8 items-center justify-center rounded-md bg-sidebar-accent text-xs font-medium text-sidebar-accent-foreground">
+                        {{ \Illuminate\Support\Str::of(auth()->user()->name)->explode(' ')->take(2)->map(fn ($part) => \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr($part, 0, 1)))->implode('') }}
+                    </div>
+                    <div class="flex flex-col min-w-0">
+                        <span class="truncate text-xs font-medium text-sidebar-accent-foreground">
+                            {{ auth()->user()->name }}
+                        </span>
+                        <span class="text-[10px] text-muted-foreground">Configurações</span>
+                    </div>
+                    <i class="ph ph-gear ml-auto mt-0.5 text-muted-foreground group-hover:text-sidebar-accent-foreground"></i>
+                </button>
+            @endif
         </div>
     </aside>
 
@@ -263,7 +378,7 @@
                 x-transition:enter-end="opacity-100 scale-100"
                 x-on:click.away="systemSettingsOpen = false">
 
-                <aside class="hidden w-56 shrink-0 flex-col gap-4 border-r border-border bg-muted/40 p-4 md:flex">
+                <aside class="hidden w-56 shrink-0 flex-col gap-4 border-r border-border bg-muted/40 p-4 lg:flex">
                     <div class="px-2 py-1">
                         <h2 class="text-base font-semibold tracking-tight">Sistema</h2>
                         <p class="mt-1 text-xs text-muted-foreground">Configurações administrativas</p>
@@ -312,8 +427,8 @@
                         </button>
                     </div>
 
-                    <div class="border-b border-border p-3 md:hidden">
-                        <div class="grid grid-cols-2 gap-2">
+                    <div class="border-b border-border p-3 lg:hidden">
+                        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
                             <button type="button" wire:click="selectSystemTab('teams')"
                                 class="h-9 rounded-md px-3 text-sm font-medium {{ $systemTab === 'teams' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground' }}">
                                 Equipes
@@ -349,6 +464,7 @@
         </div>
     @endif
 
+    @if ($canManageOwnAccount)
     <div id="modalSettings" 
          data-testid="user-settings-dialog"
          x-show="settingsOpen"
@@ -368,7 +484,7 @@
              x-transition:enter-end="opacity-100 scale-100"
              x-on:click.away="settingsOpen = false">
             
-            <aside class="hidden w-56 shrink-0 flex-col gap-4 border-r border-border bg-muted/40 p-4 md:flex">
+            <aside class="hidden w-56 shrink-0 flex-col gap-4 border-r border-border bg-muted/40 p-4 lg:flex">
                 <div class="px-2 py-1">
                     <h2 class="text-base font-semibold tracking-tight">Configurações</h2>
                     <p class="mt-1 text-xs text-muted-foreground">Preferências da sua conta</p>
@@ -415,14 +531,21 @@
                         <h2 class="text-base font-semibold tracking-tight">Configurações</h2>
                         <p class="truncate text-xs text-muted-foreground">Gerencie seu perfil, segurança e aparência.</p>
                     </div>
-                    <button type="button" x-on:click="settingsOpen = false" aria-label="Fechar configurações"
-                        class="rounded-md p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground">
-                        <i class="ph ph-x text-2xl"></i>
-                    </button>
+                    <div class="flex shrink-0 items-center gap-1">
+                        <button type="button" x-on:click="$wire.logout()" aria-label="Encerrar sessão"
+                            class="inline-flex h-9 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden">
+                            <i class="ph-duotone ph-sign-out text-lg" aria-hidden="true"></i>
+                            <span class="hidden sm:inline">Sair</span>
+                        </button>
+                        <button type="button" x-on:click="settingsOpen = false" aria-label="Fechar configurações"
+                            class="rounded-md p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground">
+                            <i class="ph ph-x text-2xl" aria-hidden="true"></i>
+                        </button>
+                    </div>
                 </div>
 
-                <div class="border-b border-border p-2 md:hidden">
-                    <div class="grid grid-cols-2 gap-1">
+                <div class="border-b border-border p-2 lg:hidden">
+                    <div class="grid grid-cols-2 gap-1 sm:grid-cols-4">
                         <button type="button" x-on:click="settingsTab = 'profile'" class="h-9 rounded-md px-2 text-xs font-medium" :class="settingsTab === 'profile' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground'">Perfil</button>
                         <button type="button" x-on:click="settingsTab = 'security'" class="h-9 rounded-md px-2 text-xs font-medium" :class="settingsTab === 'security' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground'">Segurança</button>
                         <button type="button" x-on:click="settingsTab = 'theme'" class="h-9 rounded-md px-2 text-xs font-medium" :class="settingsTab === 'theme' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground'">Tema</button>
@@ -517,14 +640,57 @@
         </div>
     </div>
 
+    @endif
+
+    <header x-show="panelView === 'documents'" x-cloak
+        class="z-20 flex min-h-[65px] shrink-0 items-center gap-2 border-b border-border bg-background px-3 py-3 sm:gap-3 sm:px-6">
+        <button type="button" x-on:click="sidebarOpen = true" aria-label="Abrir menu lateral" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-input bg-background text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <i class="ph ph-list text-lg" aria-hidden="true"></i>
+        </button>
+        <x-documents-button />
+        <h1 class="min-w-0 truncate font-semibold tracking-tight text-foreground">Documentos <span class="font-normal text-muted-foreground">/ {{ $team->name }}</span></h1>
+    </header>
+
+    <main x-show="panelView === 'documents'" x-cloak class="min-h-0 flex-1 overflow-y-auto bg-muted/40 p-3 sm:p-6 custom-scrollbar">
+        @can('access', [\App\Models\TeamDocument::class, $team])
+            <livewire:team.document-library :team="$team" :key="'document-library-'.$team->id" lazy />
+        @else
+            <div class="mx-auto flex max-w-sm flex-col items-center rounded-shadcn border border-border bg-card p-6 text-center text-card-foreground shadow-sm">
+                <i class="ph-duotone ph-lock-key text-2xl text-muted-foreground" aria-hidden="true"></i>
+                <p class="mt-2 text-sm font-medium">Entre para acessar os documentos da equipe.</p>
+                <a href="{{ route('login') }}" class="mt-4 inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Fazer login</a>
+            </div>
+        @endcan
+    </main>
+
+    <header x-show="panelView === 'announcements'" x-cloak
+        class="z-20 flex min-h-[65px] shrink-0 items-center gap-3 border-b border-border bg-background px-3 py-3 sm:px-6">
+        <button type="button" x-on:click="sidebarOpen = true" aria-label="Abrir menu lateral" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-input bg-background text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <i class="ph ph-list text-lg" aria-hidden="true"></i>
+        </button>
+        <x-documents-button />
+        <h1 class="font-semibold tracking-tight text-foreground">Avisos</h1>
+    </header>
+
+    <main x-show="panelView === 'announcements'" x-cloak class="min-h-0 flex-1 overflow-y-auto bg-muted/40 p-3 sm:p-6 custom-scrollbar">
+        <livewire:announcement-board lazy />
+    </main>
+
+    @if (! $isPublicVisitor)
     <header x-show="panelView === 'my-work'" x-cloak
         class="z-20 flex min-h-[65px] shrink-0 items-center gap-3 border-b border-border bg-background px-3 py-3 sm:px-6">
         <button x-on:click="sidebarOpen = true" aria-label="Abrir menu lateral" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-input bg-background text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <i class="ph ph-list text-lg" aria-hidden="true"></i>
         </button>
-        <span class="min-w-0 truncate font-semibold tracking-tight text-foreground">
+        <x-documents-button />
+        <span class="min-w-0 flex-1 truncate font-semibold tracking-tight text-foreground">
             Meu Trabalho <span class="font-normal text-muted-foreground">/ {{ auth()->user()->name }}</span>
         </span>
+        <button type="button" x-on:click="openTaskModal()" data-testid="my-work-create-task"
+            class="flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <i class="ph ph-plus text-sm" aria-hidden="true"></i>
+            Nova tarefa
+        </button>
     </header>
 
     <main x-show="panelView === 'my-work'" x-cloak class="flex-1 overflow-y-auto bg-muted/40 p-3 sm:p-6 custom-scrollbar">
@@ -588,7 +754,7 @@
                     <div wire:key="my-work-{{ $myTask->id }}"
                         class="flex flex-col gap-2 border-b border-border px-4 py-3 transition-colors last:border-b-0 hover:bg-accent/50 sm:flex-row sm:items-center sm:justify-between">
                         <a href="{{ route('teams.tasks', $myTask->team) }}?view=my-work&amp;task={{ $myTask->id }}"
-                            @if ($myTask->team_id === $team->id) x-on:click.prevent="$wire.edit({{ $myTask->id }})" @endif
+                            @if ($myTask->team_id === $team->id) x-on:click.prevent="openTaskModal({{ $myTask->id }}, false)" @endif
                             data-testid="my-work-task-{{ $myTask->id }}" aria-label="Abrir e editar {{ $myTask->title }}"
                             class="min-w-0 flex-1 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                             <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -620,12 +786,15 @@
         </div>
     </main>
 
+    @endif
+
     <header x-show="panelView === 'indicators'" x-cloak
         class="z-20 grid min-h-[65px] shrink-0 grid-cols-1 items-center gap-3 border-b border-border bg-background px-3 py-3 sm:px-6 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:py-4">
         <div class="flex min-w-0 w-full items-center gap-2 md:w-auto">
             <button x-on:click="sidebarOpen = true" aria-label="Abrir menu lateral" class="flex h-8 w-8 items-center justify-center rounded-md border border-input bg-background text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground">
                 <i class="ph ph-list text-lg" aria-hidden="true"></i>
             </button>
+            <x-documents-button />
             <span class="min-w-0 truncate font-semibold tracking-tight text-foreground">
                 Indicadores <span class="font-normal text-muted-foreground">/ {{ $team->name }}</span>
             </span>
@@ -693,19 +862,11 @@
                     </div>
                     <div>
                         <label for="indicator-start-date" class="mb-1 block text-[11px] font-medium text-muted-foreground">Data inicial</label>
-                        <div class="relative" x-data>
-                            <i class="ph ph-calendar-blank pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground" aria-hidden="true"></i>
-                            <input id="indicator-start-date" x-ref="indicatorStartDate" wire:model.live="indicatorStartDate" type="date" class="h-9 w-full appearance-none rounded-md border border-input bg-muted/50 pl-9 pr-10 text-sm shadow-sm outline-none transition-colors focus:bg-background focus:ring-2 focus:ring-ring [color-scheme:light] dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:opacity-0">
-                            <button type="button" x-on:click="$refs.indicatorStartDate.showPicker ? $refs.indicatorStartDate.showPicker() : $refs.indicatorStartDate.focus()" aria-label="Abrir calendário da data inicial dos indicadores" class="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"><i class="ph ph-caret-down text-xs" aria-hidden="true"></i></button>
-                        </div>
+                        <x-task-date-field id="indicator-start-date" model="indicatorStartDate" label="data inicial dos indicadores" :live="true" />
                     </div>
                     <div>
                         <label for="indicator-end-date" class="mb-1 block text-[11px] font-medium text-muted-foreground">Data final</label>
-                        <div class="relative" x-data>
-                            <i class="ph ph-calendar-blank pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground" aria-hidden="true"></i>
-                            <input id="indicator-end-date" x-ref="indicatorEndDate" wire:model.live="indicatorEndDate" type="date" class="h-9 w-full appearance-none rounded-md border border-input bg-muted/50 pl-9 pr-10 text-sm shadow-sm outline-none transition-colors focus:bg-background focus:ring-2 focus:ring-ring [color-scheme:light] dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:opacity-0">
-                            <button type="button" x-on:click="$refs.indicatorEndDate.showPicker ? $refs.indicatorEndDate.showPicker() : $refs.indicatorEndDate.focus()" aria-label="Abrir calendário da data final dos indicadores" class="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"><i class="ph ph-caret-down text-xs" aria-hidden="true"></i></button>
-                        </div>
+                        <x-task-date-field id="indicator-end-date" model="indicatorEndDate" label="data final dos indicadores" :live="true" />
                     </div>
                 </div>
                 @error('indicatorPeriod')
@@ -785,13 +946,16 @@
                 </div>
             </section>
 
+            @include('livewire.team.task-completion-bars')
+            @include('livewire.team.task-progress-chart')
+
             @php
-                $monthlyTaskMaximum = max(1, ...array_column($monthlyTasks, 'value'));
+                $monthlyTaskMaximum = max([1, ...array_column($monthlyTasks, 'value')]);
             @endphp
             <section class="mt-4 rounded-shadcn border border-border bg-card p-3 text-card-foreground shadow-sm sm:p-5" aria-labelledby="monthly-task-chart-title">
-                <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div><h3 id="monthly-task-chart-title" class="text-base font-semibold tracking-tight">Tarefas por período</h3><p class="mt-1 text-xs text-muted-foreground">Quantidade de tarefas iniciadas no intervalo selecionado.</p></div>
-                    <div class="w-full sm:w-44"><label class="mb-1 block text-[11px] font-medium text-muted-foreground">Agrupar por</label><x-system-select model="indicatorGrouping" :value="$indicatorGrouping" :options="['daily' => 'Diário', 'weekly' => 'Semanal', 'monthly' => 'Mensal', 'yearly' => 'Anual']" icon="calendar" /></div>
+                <div class="mb-5">
+                    <h3 id="monthly-task-chart-title" class="text-base font-semibold tracking-tight">Tarefas por período</h3>
+                    <p class="mt-1 text-xs text-muted-foreground">Quantidade de tarefas iniciadas no intervalo selecionado.</p>
                 </div>
                 <div wire:key="period-chart-navigation-{{ $indicatorGrouping }}-{{ $indicatorStartDate }}-{{ $indicatorEndDate }}" x-data="{
                     thumbWidth: 100,
@@ -799,9 +963,23 @@
                     dragging: false,
                     dragStartX: 0,
                     dragStartScroll: 0,
+                    resizeObserver: null,
+                    init() {
+                        this.resizeObserver = new ResizeObserver(() => this.updateThumb());
+                        this.$nextTick(() => {
+                            const scroller = this.$refs.periodScroller;
+                            if (!scroller || !this.resizeObserver) return;
+                            this.resizeObserver.observe(scroller);
+                            this.updateThumb();
+                        });
+                    },
+                    destroy() {
+                        this.resizeObserver?.disconnect();
+                        this.resizeObserver = null;
+                    },
                     updateThumb() {
                         const scroller = this.$refs.periodScroller;
-                        if (scroller.clientWidth === 0) {
+                        if (!scroller || scroller.clientWidth === 0) {
                             this.thumbWidth = 100;
                             this.thumbLeft = 0;
                             return;
@@ -826,15 +1004,6 @@
                         });
                     }
                 }"
-                x-init="$nextTick(() => {
-                    updateThumb();
-                    requestAnimationFrame(() => updateThumb());
-                    setTimeout(() => updateThumb(), 50);
-                    setTimeout(() => updateThumb(), 250);
-                    new ResizeObserver(() => updateThumb()).observe($refs.periodScroller);
-                    new MutationObserver(() => requestAnimationFrame(() => updateThumb())).observe($el.closest('main'), { attributes: true, attributeFilter: ['style', 'class'] });
-                })"
-                x-effect="if (panelView === 'indicators') { $nextTick(() => { requestAnimationFrame(() => updateThumb()); setTimeout(() => updateThumb(), 50); }) }"
                 x-on:pointermove.window="dragThumb($event)"
                 x-on:pointerup.window="dragging = false"
                 x-on:pointercancel.window="dragging = false">
@@ -895,10 +1064,12 @@
         </div>
     </main>
 
+    @if (! $isPublicVisitor)
     <header x-show="panelView === 'reports'" x-cloak
         class="z-20 grid min-h-[65px] shrink-0 grid-cols-1 items-center gap-3 border-b border-border bg-background px-3 py-3 sm:px-6 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:py-4">
         <div class="flex min-w-0 w-full items-center gap-2 md:w-auto">
             <button x-on:click="sidebarOpen = true" aria-label="Abrir menu lateral" class="flex h-8 w-8 items-center justify-center rounded-md border border-input bg-background text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground"><i class="ph ph-list text-lg" aria-hidden="true"></i></button>
+            <x-documents-button />
             <span class="min-w-0 truncate font-semibold tracking-tight text-foreground">Relatórios <span class="font-normal text-muted-foreground">/ {{ $team->name }}</span></span>
         </div>
         <span class="hidden md:block" aria-hidden="true"></span>
@@ -923,20 +1094,12 @@
             <div class="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
                 <div class="sm:col-span-2"><label class="mb-1.5 block text-xs font-medium">Responsável</label><x-system-select model="reportAssigneeId" :value="$reportAssigneeId" :options="$users->pluck('name', 'id')->all()" placeholder="Todos os usuários" icon="user" /></div>
                 <div>
-                    <label class="mb-1.5 block text-xs font-medium">Data inicial</label>
-                    <div class="relative" x-data>
-                        <i class="ph-bold ph-calendar-blank pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-base text-foreground" aria-hidden="true"></i>
-                        <input x-ref="reportStartDate" wire:model.live="reportStartDate" type="date" class="h-9 w-full appearance-none rounded-md border border-input bg-muted/50 pl-10 pr-9 text-sm text-foreground shadow-sm outline-none focus:bg-background focus:ring-2 focus:ring-ring [color-scheme:light] dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:opacity-0">
-                        <button type="button" x-on:click="$refs.reportStartDate.showPicker ? $refs.reportStartDate.showPicker() : $refs.reportStartDate.focus()" aria-label="Abrir calendário da data inicial" class="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-sm text-foreground hover:bg-accent"><i class="ph-bold ph-caret-down text-xs" aria-hidden="true"></i></button>
-                    </div>
+                    <label for="report-start-date" class="mb-1.5 block text-xs font-medium">Data inicial</label>
+                    <x-task-date-field id="report-start-date" model="reportStartDate" label="data inicial" :live="true" />
                 </div>
                 <div>
-                    <label class="mb-1.5 block text-xs font-medium">Data final</label>
-                    <div class="relative" x-data>
-                        <i class="ph-bold ph-calendar-blank pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-base text-foreground" aria-hidden="true"></i>
-                        <input x-ref="reportEndDate" wire:model.live="reportEndDate" type="date" class="h-9 w-full appearance-none rounded-md border border-input bg-muted/50 pl-10 pr-9 text-sm text-foreground shadow-sm outline-none focus:bg-background focus:ring-2 focus:ring-ring [color-scheme:light] dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:opacity-0">
-                        <button type="button" x-on:click="$refs.reportEndDate.showPicker ? $refs.reportEndDate.showPicker() : $refs.reportEndDate.focus()" aria-label="Abrir calendário da data final" class="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-sm text-foreground hover:bg-accent"><i class="ph-bold ph-caret-down text-xs" aria-hidden="true"></i></button>
-                    </div>
+                    <label for="report-end-date" class="mb-1.5 block text-xs font-medium">Data final</label>
+                    <x-task-date-field id="report-end-date" model="reportEndDate" label="data final" :live="true" />
                 </div>
                 <div class="sm:col-span-2">
                     <label class="mb-1.5 block text-xs font-medium">Estilo do gráfico</label>
@@ -951,15 +1114,18 @@
         </div>
     </div>
 
+    @endif
+
     <header x-show="panelView === 'tasks'"
         class="z-20 grid min-h-[65px] shrink-0 grid-cols-1 items-center gap-2 border-b border-border bg-background px-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-3 sm:px-6 sm:py-4 2xl:grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)]">
         <div class="flex min-w-0 items-center gap-2 w-full sm:w-auto">
             <button x-on:click="sidebarOpen = true" aria-label="Abrir menu lateral" class="group flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-input bg-background text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 <i class="ph ph-list text-lg"></i>
             </button>
+            <x-documents-button />
             <div class="min-w-0 flex items-center gap-3">
                 <span class="block truncate font-semibold tracking-tight text-foreground">
-                    {{ $team->name }} <span class="font-normal text-muted-foreground">/ {{ auth()->user()->name }}</span>
+                    {{ $team->name }} <span class="font-normal text-muted-foreground">/ {{ $isPublicVisitor ? 'Visitante · Somente leitura' : auth()->user()->name }}</span>
                 </span>
             </div>
         </div>
@@ -1015,9 +1181,9 @@
                 </button>
             </div>
             <div class="relative">
-                <button type="button" x-on:click="filterOpen = !filterOpen" aria-label="Abrir filtros"
+                <button type="button" x-on:click="filterOpen = !filterOpen" aria-label="Abrir filtros" :aria-expanded="filterOpen"
                     class="flex h-8 w-8 items-center justify-center rounded-md border border-input bg-background text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    :class="({{ $filterAssigneeId !== '' ? 'true' : 'false' }} || {{ $filterCategoryId !== '' ? 'true' : 'false' }} || {{ $filterStatus !== '' ? 'true' : 'false' }} || {{ $filterUrgent !== '' ? 'true' : 'false' }} || {{ !in_array($quickFilter, ['', 'total'], true) ? 'true' : 'false' }}) ? 'bg-accent text-accent-foreground' : ''">
+                    :class="({{ $filterAssigneeId !== '' ? 'true' : 'false' }} || {{ $filterCategoryId !== '' ? 'true' : 'false' }} || {{ $filterStatuses !== [] ? 'true' : 'false' }} || {{ $filterUrgent !== '' ? 'true' : 'false' }} || {{ !in_array($quickFilter, ['', 'total'], true) ? 'true' : 'false' }}) ? 'bg-accent text-accent-foreground' : ''">
                     <i class="ph ph-funnel text-base"></i>
                 </button>
 
@@ -1030,7 +1196,7 @@
                     x-transition:leave-end="opacity-0 scale-95"
                     x-on:click.away="filterOpen = false"
                     x-cloak
-                    class="fixed inset-x-3 top-auto z-30 mt-2 rounded-shadcn border border-border bg-popover p-4 text-popover-foreground shadow-md sm:absolute sm:inset-x-auto sm:right-0 sm:top-10 sm:mt-0 sm:w-72">
+                    class="task-filter-panel fixed inset-x-3 top-auto z-30 mt-2 rounded-shadcn border border-border bg-popover p-4 text-popover-foreground shadow-md sm:absolute sm:inset-x-auto sm:right-0 sm:top-10 sm:mt-0 sm:w-72">
                     <div class="flex items-center justify-between mb-4">
                         <div>
                             <p class="text-sm font-semibold">Filtros</p>
@@ -1053,8 +1219,10 @@
                         </div>
 
                         <div>
-                            <label class="mb-1 block text-[11px] font-medium text-foreground">Status</label>
-                            <x-system-select model="filterStatus" :value="$filterStatus" :options="collect($statusOptions)->mapWithKeys(fn ($status) => [$status->value => $status->label()])->all()" placeholder="Todos" icon="clock" />
+                            <label for="task-status-filter" class="mb-1 block text-[11px] font-medium text-foreground">Status</label>
+                            <x-system-select id="task-status-filter" model="filterStatus" :value="$filterStatuses"
+                                :options="collect($statusOptions)->mapWithKeys(fn ($status) => [$status->value => $status->label()])->all()"
+                                placeholder="Todos" icon="clock" toggle-action="toggleFilterStatus" />
                         </div>
 
                         <div>
@@ -1069,17 +1237,20 @@
                 <input wire:model.live.debounce.300ms="search" type="text" placeholder="Buscar..." 
                     class="h-full w-full rounded-md border border-input bg-muted/50 pl-8 pr-3 text-xs shadow-sm outline-none placeholder:text-muted-foreground focus:bg-background focus:ring-2 focus:ring-ring">
             </div>
-            <button x-on:click="$wire.resetForm(); modalOpen = true; mode = 'create'; modalView = 'details'" 
+            @if (! $isPublicVisitor)
+            <button type="button" aria-label="Nova tarefa" x-on:click="openTaskModal()"
                 class="flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 <i class="ph ph-plus text-sm"></i>
                 <span class="hidden sm:inline">Nova tarefa</span>
             </button>
+            @endif
         </div>
     </header>
 
     <div x-data="{ show: false, message: '' }"
          x-on:task-saved.window="show = true; message = 'Tarefa salva com sucesso!'; setTimeout(() => show = false, 2500)"
          x-on:task-status-updated.window="show = true; message = 'Status atualizado!'; setTimeout(() => show = false, 2500)"
+         x-on:task-deleted.window="show = true; message = 'Tarefa removida com sucesso!'; setTimeout(() => show = false, 2500)"
          x-show="show"
          x-transition:enter="transition ease-out duration-300"
          x-transition:enter-start="opacity-0 translate-y-2"
@@ -1102,7 +1273,7 @@
         </div>
     @endif
 
-    @if ($filterAssigneeId !== '' || $filterCategoryId !== '' || $filterStatus !== '' || $filterUrgent !== '' || !in_array($quickFilter, ['', 'total'], true))
+    @if ($filterAssigneeId !== '' || $filterCategoryId !== '' || $filterStatuses !== [] || $filterUrgent !== '' || !in_array($quickFilter, ['', 'total'], true))
         <div x-show="panelView === 'tasks'" class="mb-4 flex flex-wrap items-center gap-2 px-3 pt-4 sm:px-6">
             @if (!in_array($quickFilter, ['', 'total'], true))
                 <span class="inline-flex items-center gap-1 rounded-md border border-border bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground">
@@ -1133,12 +1304,13 @@
                 </span>
             @endif
 
-            @if ($filterStatus !== '')
+            @foreach ($statusOptions as $status)
+                @continue(! in_array($status->value, $filterStatuses, true))
                 <span class="inline-flex items-center gap-1 rounded-md border border-border bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground">
                     <i class="ph ph-clock text-sm"></i>
-                    {{ collect($statusOptions)->firstWhere('value', $filterStatus)?->label() ?? 'Status' }}
+                    {{ $status->label() }}
                 </span>
-            @endif
+            @endforeach
 
             @if ($filterUrgent !== '')
                 <span class="inline-flex items-center gap-1 rounded-md border border-border bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground">
@@ -1194,20 +1366,14 @@
                     wire:key="task-{{ $task->id }}"
                     x-data="{
                         rowClickTimer: null,
-                        openTask() {
-                            $wire.edit({{ $task->id }}, 'details');
-                            modalView = 'details';
-                            mode = 'edit';
-                            modalOpen = true;
-                        },
                         handleRowClick() {
                             if (viewMode === 'grid') {
-                                this.openTask();
+                                openTaskModal({{ $task->id }});
                                 return;
                             }
 
                             clearTimeout(this.rowClickTimer);
-                            this.rowClickTimer = setTimeout(() => this.openTask(), 250);
+                            this.rowClickTimer = setTimeout(() => openTaskModal({{ $task->id }}), 250);
                         },
                         cancelRowClick() {
                             clearTimeout(this.rowClickTimer);
@@ -1218,11 +1384,11 @@
                     tabindex="0"
                     x-on:click="handleRowClick()"
                     x-on:dblclick="if (viewMode === 'list') cancelRowClick()"
-                    x-on:keydown.enter.prevent="openTask()"
-                    :class="viewMode === 'grid' ? 'h-[180px]' : 'min-h-[72px]'"
+                    x-on:keydown.enter.prevent="openTaskModal({{ $task->id }})"
+                    :class="viewMode === 'grid' ? 'flex min-h-[180px] flex-col' : 'min-h-[72px]'"
                     class="group relative cursor-pointer overflow-hidden rounded-shadcn border border-border bg-card text-card-foreground shadow-sm transition-[box-shadow,border-color,background-color] duration-150 hover:bg-accent/30 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background">
 
-                    <div x-show="viewMode === 'grid'" x-cloak class="flex h-full flex-col p-4">
+                    <div x-show="viewMode === 'grid'" x-cloak class="flex flex-1 flex-col p-4">
                         <div class="flex items-start justify-between gap-3">
                             <span class="text-sm font-semibold tracking-tight text-foreground">{{ $task->code }}</span>
                             <span class="max-w-[45%] truncate rounded-full border border-border bg-muted px-2.5 py-0.5 text-[10px] font-semibold text-foreground">
@@ -1230,19 +1396,22 @@
                             </span>
                         </div>
 
-                        <div class="mt-4 min-h-0 flex-1">
+                        <div class="mt-4 flex-1">
                             <h3 class="line-clamp-2 text-sm font-medium leading-5 text-foreground">{{ $task->title }}</h3>
                             <p class="mt-1 line-clamp-1 text-xs text-muted-foreground">{{ $task->location ?: 'Local não informado' }}</p>
                             @if ($task->assignees->isNotEmpty())
-                                <p class="mt-1 flex items-center gap-1 truncate text-[10px] text-muted-foreground"><i class="ph ph-user" aria-hidden="true"></i>{{ $task->assignees->pluck('name')->join(', ') }}</p>
+                                <p class="mt-1 flex min-w-0 items-center gap-1 text-[10px] text-muted-foreground">
+                                    <i class="ph ph-user shrink-0" aria-hidden="true"></i>
+                                    <span class="min-w-0 truncate">{{ $task->assignees->pluck('name')->join(', ') }}</span>
+                                </p>
                             @endif
                         </div>
 
-                        <div class="mt-3 flex items-end justify-between gap-2 border-t border-border pt-3">
-                            <span class="text-[11px] text-muted-foreground">
+                        <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+                            <span class="shrink-0 text-[11px] text-muted-foreground">
                                 {{ $task->due_date ? \Carbon\Carbon::parse($task->due_date)->format('d/m/Y') : 'Sem data final' }}
                             </span>
-                            <div class="flex min-w-0 justify-end gap-1.5">
+                            <div class="ml-auto flex min-w-0 flex-wrap justify-end gap-1.5">
                                 @if($showUrgentBadge)
                                     <span class="flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold {{ $urgentBadgeClass }}">
                                         <i class="ph ph-warning-circle"></i>
@@ -1261,7 +1430,7 @@
                     <div x-show="viewMode === 'list'" x-cloak
                         class="grid min-h-[72px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-3 py-3 sm:px-4 lg:grid-cols-[6.5rem_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.8fr)_7rem_6rem_8rem] lg:gap-4">
                         <span class="text-xs font-semibold text-foreground">{{ $task->code }}</span>
-                        <div class="min-w-0" wire:dblclick="startInlineEdit({{ $task->id }}, 'title')" title="Clique duas vezes para editar o título">
+                        <div class="min-w-0" @if (! $isPublicVisitor) wire:dblclick="startInlineEdit({{ $task->id }}, 'title')" title="Clique duas vezes para editar o título" @endif>
                             @if ($inlineEditingTaskId === $task->id && $inlineEditingField === 'title')
                                 <input wire:model="inlineEditValue" wire:keydown.enter.prevent="saveInlineEdit"
                                     wire:keydown.escape.prevent="cancelInlineEdit" wire:blur="saveInlineEdit"
@@ -1276,7 +1445,7 @@
                             @endif
                         </div>
 
-                        <div class="col-span-2 min-w-0 lg:col-span-1" wire:dblclick="startInlineEdit({{ $task->id }}, 'location')" title="Clique duas vezes para editar o local">
+                        <div class="col-span-2 min-w-0 lg:col-span-1" @if (! $isPublicVisitor) wire:dblclick="startInlineEdit({{ $task->id }}, 'location')" title="Clique duas vezes para editar o local" @endif>
                             @if ($inlineEditingTaskId === $task->id && $inlineEditingField === 'location')
                                 <input wire:model="inlineEditValue" wire:keydown.enter.prevent="saveInlineEdit"
                                     wire:keydown.escape.prevent="cancelInlineEdit" wire:blur="saveInlineEdit"
@@ -1290,7 +1459,7 @@
                             @endif
                         </div>
 
-                        <div class="min-w-0" wire:dblclick="startInlineEdit({{ $task->id }}, 'category_id')" title="Clique duas vezes para editar a categoria">
+                        <div class="min-w-0" @if (! $isPublicVisitor) wire:dblclick="startInlineEdit({{ $task->id }}, 'category_id')" title="Clique duas vezes para editar a categoria" @endif>
                             @if ($inlineEditingTaskId === $task->id && $inlineEditingField === 'category_id')
                                 <div class="relative z-20" x-data="{ open: true }" x-on:click.stop x-on:dblclick.stop x-on:click.outside="$wire.cancelInlineEdit()">
                                     <button type="button" x-on:click="open = !open" class="flex h-8 w-full items-center gap-2 rounded-md border border-input bg-muted/50 px-2 text-left text-xs shadow-sm outline-none focus:ring-2 focus:ring-ring">
@@ -1310,13 +1479,10 @@
                             @endif
                         </div>
 
-                        <div wire:dblclick="startInlineEdit({{ $task->id }}, 'due_date')" title="Clique duas vezes para editar o prazo">
+                        <div @if (! $isPublicVisitor) wire:dblclick="startInlineEdit({{ $task->id }}, 'due_date')" title="Clique duas vezes para editar o prazo" @endif>
                             @if ($inlineEditingTaskId === $task->id && $inlineEditingField === 'due_date')
-                                <input type="date" wire:model="inlineEditValue" wire:change="saveInlineEdit"
-                                    wire:keydown.enter.prevent="saveInlineEdit" wire:keydown.escape.prevent="cancelInlineEdit"
-                                    x-on:click.stop x-on:dblclick.stop
-                                    x-init="$nextTick(() => $el.focus())"
-                                    class="h-8 w-full rounded-md border border-input bg-muted/50 px-2 text-xs shadow-sm outline-none focus:bg-background focus:ring-2 focus:ring-ring [color-scheme:light] dark:[color-scheme:dark]">
+                                <x-task-date-field id="inline-due-date-{{ $task->id }}" model="inlineEditValue"
+                                    label="data final" save="saveInlineEdit" :compact="true" />
                                 @error('inlineEditValue') <span class="mt-1 block text-[10px] text-destructive">{{ $message }}</span> @enderror
                             @else
                                 <span class="text-xs text-muted-foreground">
@@ -1325,19 +1491,27 @@
                             @endif
                         </div>
 
+                        @if ($isPublicVisitor)
+                            <span class="rounded-full px-2.5 py-1 text-center text-[10px] font-semibold {{ $showUrgentBadge ? $urgentBadgeClass : 'border border-border bg-muted text-foreground' }}">{{ $isUrgent ? 'Urgente' : 'Normal' }}</span>
+                        @else
                         <button type="button" wire:click.stop="toggleInlineUrgency({{ $task->id }})"
                             class="flex items-center justify-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold {{ $showUrgentBadge ? $urgentBadgeClass : 'border border-border bg-muted text-foreground' }}"
                             title="Clique para alternar a prioridade">
                             <i class="ph {{ $isUrgent ? 'ph-warning-circle' : 'ph-minus-circle' }}"></i>
                             {{ $isUrgent ? 'Urgente' : 'Normal' }}
                         </button>
+                        @endif
 
+                        @if ($isPublicVisitor)
+                            <span class="rounded-full px-2.5 py-1 text-center text-[10px] font-semibold {{ $statusBadgeClass }}">{{ $status->label() }}</span>
+                        @else
                         <button type="button" wire:click.stop="cycleStatus({{ $task->id }})"
                             class="flex items-center justify-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold {{ $statusBadgeClass }}"
                             title="Clique para avançar o status">
                                 <span class="h-1.5 w-1.5 rounded-full {{ $statusDotClass }}"></span>
                                 {{ $status->label() }}
                         </button>
+                        @endif
                     </div>
                 </article>
             @empty
@@ -1355,22 +1529,56 @@
         @endif
     </main>
 
-    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-2 transition-opacity duration-200 sm:p-4"
-         x-show="modalOpen" 
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-2 transition-opacity motion-reduce:transition-none sm:p-4"
+         x-show="modalOpen"
+         :inert="!modalOpen"
+         x-on:click.self="closeTaskModal()"
          x-transition:enter="ease-out duration-300" 
          x-transition:enter-start="opacity-0" 
          x-transition:enter-end="opacity-100"
-         x-transition:leave="ease-in duration-200" 
+         x-transition:leave="ease-in duration-150"
          x-transition:leave-start="opacity-100" 
          x-transition:leave-end="opacity-0"
          x-cloak>
         
-        <div class="flex h-[calc(100dvh-1rem)] max-h-[726px] w-full max-w-6xl transform flex-col overflow-hidden rounded-shadcn border border-border bg-background text-foreground shadow-lg transition-[opacity,transform] sm:h-[calc(100dvh-2rem)]"
+        <div class="flex h-[calc(100dvh-1rem)] max-h-[726px] w-full max-w-6xl transform flex-col overflow-hidden rounded-shadcn border border-border bg-background text-foreground shadow-lg transition-[opacity,transform] motion-reduce:transition-none sm:h-[calc(100dvh-2rem)]"
          x-show="modalOpen"
          x-transition:enter="ease-out duration-300"
          x-transition:enter-start="opacity-0 scale-95"
-         x-transition:enter-end="opacity-100 scale-100"
-         x-on:click.away="$wire.closeModal()">
+         x-transition:enter-end="opacity-100 scale-100">
+            @if ($isPublicVisitor)
+                <div class="flex items-center justify-between gap-4 border-b border-border px-4 py-3 sm:px-6">
+                    <h2 class="text-sm font-semibold">Detalhes da tarefa</h2>
+                    <button type="button" x-on:click="closeTaskModal()" aria-label="Fechar tarefa" class="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+                        <i class="ph ph-x text-xl" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <div class="space-y-3 overflow-y-auto p-4 text-sm sm:p-6">
+                    <h3 class="text-base font-semibold">{{ $form->title }}</h3>
+                    <p>{{ \App\Domain\Tasks\TaskStatus::tryFrom($form->currentStatus)?->label() }}</p>
+                    @if ($form->location !== '')
+                        <p>{{ $form->location }}</p>
+                    @endif
+                    @if ($form->startDate !== '')
+                        <p>Data inicial <time datetime="{{ $form->startDate }}">{{ \Carbon\Carbon::parse($form->startDate)->format('d/m/Y') }}</time></p>
+                    @endif
+                    @if ($form->dueDate !== '')
+                        <p>Prazo <time datetime="{{ $form->dueDate }}">{{ \Carbon\Carbon::parse($form->dueDate)->format('d/m/Y') }}</time></p>
+                    @endif
+                    @if ($form->observation !== '')
+                        <p class="whitespace-pre-wrap">{{ $form->observation }}</p>
+                    @endif
+                    @if ($form->checklistItems !== [])
+                        <h4 class="font-semibold">Checklist</h4>
+                        <ul class="space-y-1">
+                            @foreach ($form->checklistItems as $item)
+                                <li>{{ $item['label'] }} · {{ $item['is_completed'] ? 'Concluído' : 'Pendente' }}</li>
+                            @endforeach
+                        </ul>
+                    @endif
+                </div>
+            @else
+
             <div class="flex shrink-0 flex-col items-stretch gap-2 border-b border-border px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
                 <div class="flex min-w-0 items-center gap-2">
                     <h2 class="truncate text-base font-semibold tracking-tight text-foreground sm:text-lg"
@@ -1386,7 +1594,7 @@
                         </button>
                         <div x-show="open" x-cloak x-transition class="absolute left-0 z-50 mt-1 w-[min(16rem,calc(100vw-2.5rem))] rounded-md border border-border bg-popover p-1.5 text-popover-foreground shadow-md sm:left-auto sm:right-0 sm:w-64">
                             <p class="px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Designar usuários</p>
-                            <div class="max-h-48 overflow-y-auto custom-scrollbar">
+                            <div class="max-h-[clamp(4rem,calc(100dvh-10rem),12rem)] overflow-y-auto custom-scrollbar">
                                 @forelse ($users as $user)
                                     <button type="button" wire:click.stop="toggleAssignee({{ $user->id }})" class="flex w-full items-center gap-2 rounded-sm px-2 py-2 text-left text-xs transition-colors hover:bg-accent">
                                         <span class="min-w-0 flex-1 truncate">{{ $user->name }}</span>
@@ -1416,17 +1624,44 @@
                         title="Histórico de Alterações">
                         <i class="ph ph-clock-counter-clockwise text-2xl"></i>
                     </button>
+                    @if (auth()->user()->isAdmin() && $form->taskId)
+                        <button type="button" aria-haspopup="dialog"
+                            x-on:click="$dispatch('confirm-action', {
+                                title: 'Excluir tarefa?',
+                                message: @js('A tarefa “'.$form->title.'” será movida para a lixeira.'),
+                                label: 'Excluir tarefa',
+                                action: () => $wire.delete({{ $form->taskId }})
+                            })"
+                            wire:loading.attr="disabled" wire:target="delete"
+                            aria-label="Excluir tarefa" title="Excluir tarefa"
+                            class="flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
+                            <i class="ph ph-trash text-lg" aria-hidden="true"></i>
+                            <span class="hidden sm:inline">Excluir tarefa</span>
+                        </button>
+                    @endif
                     <div class="mx-1 h-4 w-px bg-border"></div>
-                    <button type="button" x-on:click="$wire.closeModal()" aria-label="Fechar tarefa" class="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground">
+                    <button type="button" x-on:click="closeTaskModal()" aria-label="Fechar tarefa" class="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground">
                         <i class="ph ph-x text-2xl"></i>
                     </button>
                 </div>
             </div>
 
-            <form wire:submit="save" class="flex flex-1 flex-col overflow-hidden">
-                <div class="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:overflow-hidden" x-show="modalView === 'details'">
-                <div class="flex min-h-0 flex-col">
-                <div class="min-h-0 flex-1 space-y-4 overflow-visible p-4 sm:p-5 lg:overflow-y-auto lg:p-6 custom-scrollbar">
+            <p role="alert" x-show="taskModalCloseError || checklist.error" x-text="taskModalCloseError || checklist.error"
+                class="shrink-0 border-b border-destructive/25 bg-destructive/10 px-4 py-2 text-sm text-destructive sm:px-6"></p>
+
+            <form wire:submit="save"
+                x-on:submit.capture="
+                    if (checklist.settled) {
+                        $event.preventDefault();
+                        $event.stopImmediatePropagation();
+                    } else {
+                        $wire.form.newChecklistItem = checklist.draft;
+                    }
+                "
+                class="flex min-h-0 flex-1 flex-col overflow-hidden">
+                <div x-show="modalView === 'details'" class="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[minmax(0,1fr)_auto]">
+                <div class="min-h-0 flex-1 overflow-y-auto custom-scrollbar lg:contents">
+                <div class="min-h-0 space-y-4 p-4 sm:p-5 lg:col-start-1 lg:row-start-1 lg:overflow-y-auto lg:p-6 custom-scrollbar">
                     
                     @if ($errors->any())
                         <div class="rounded-md border border-red-100 bg-red-50 p-3 text-red-600 dark:border-red-800 dark:bg-red-900/30 dark:text-red-400">
@@ -1457,7 +1692,7 @@
                         <div>
                             <label class="mb-1.5 block text-xs font-medium text-foreground">Categoria</label>
                             <div class="relative" x-data="{ open: false }" x-on:click.outside="open = false">
-                                <button type="button" x-on:click="open = !open" x-bind:aria-expanded="open"
+                                <button type="button" x-on:click="open = !open" x-bind:aria-expanded="open" :disabled="Boolean(checklist.settled)"
                                     class="flex h-9 w-full items-center gap-2 rounded-md border border-input bg-muted/50 px-3 text-left text-sm shadow-sm outline-none transition-colors hover:bg-accent/50 focus:bg-background focus:ring-2 focus:ring-ring">
                                     <i class="ph ph-tag text-sm text-muted-foreground" aria-hidden="true"></i>
                                     <span class="min-w-0 flex-1 truncate">{{ optional($categories->firstWhere('id', (int) $form->categoryId))->name ?? 'Selecione uma categoria' }}</span>
@@ -1465,7 +1700,7 @@
                                 </button>
                                 <div x-show="open" x-cloak x-transition class="absolute z-40 mt-1 max-h-52 w-full overflow-y-auto rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md custom-scrollbar">
                                     @foreach($categories as $category)
-                                        <button type="button" wire:click="$set('form.categoryId', {{ $category->id }})" x-on:click="open = false"
+                                        <button type="button" wire:click="$set('form.categoryId', {{ $category->id }})" x-on:click="open = false" :disabled="Boolean(checklist.settled)"
                                             class="flex w-full items-center justify-between rounded-sm px-2.5 py-2 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground">
                                             <span class="truncate">{{ $category->name }}</span>
                                             @if ((int) $form->categoryId === $category->id)<i class="ph ph-check text-sm" aria-hidden="true"></i>@endif
@@ -1486,23 +1721,13 @@
                             @error('form.categoryId') <span class="mt-1 block text-xs text-red-500">{{ $message }}</span> @enderror
                         </div>
                         <div>
-                            <label class="mb-1.5 block text-xs font-medium text-foreground">Data inicial</label>
-                            <div class="relative" x-data>
-                                <i class="ph ph-calendar-blank pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground" aria-hidden="true"></i>
-                                <input x-ref="taskStartDate" wire:model="form.startDate" type="date" class="h-9 w-full appearance-none rounded-md border border-input bg-muted/50 pl-9 pr-10 text-sm shadow-sm outline-none transition-colors focus:bg-background focus:ring-2 focus:ring-ring [color-scheme:light] dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:opacity-0">
-                                <button type="button" x-on:click="$refs.taskStartDate.showPicker ? $refs.taskStartDate.showPicker() : $refs.taskStartDate.focus()" aria-label="Abrir calendário da data inicial" class="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"><i class="ph ph-caret-down text-xs" aria-hidden="true"></i></button>
-                            </div>
+                            <label for="task-start-date" class="mb-1.5 block text-xs font-medium text-foreground">Data inicial</label>
+                            <x-task-date-field id="task-start-date" model="form.startDate" label="data inicial" />
                             @error('form.startDate') <span class="mt-1 block text-xs text-red-500">{{ $message }}</span> @enderror
                         </div>
                         <div>
-                            <label class="mb-1.5 block text-xs font-medium text-foreground">Data final</label>
-                            <div class="relative" x-data>
-                                <i class="ph ph-calendar-blank pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground" aria-hidden="true"></i>
-                                <input x-ref="taskDueDate" wire:model="form.dueDate" type="date" class="h-9 w-full appearance-none rounded-md border border-input bg-muted/50 pl-9 pr-10 text-sm shadow-sm outline-none transition-colors focus:bg-background focus:ring-2 focus:ring-ring [color-scheme:light] dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:opacity-0">
-                                <button type="button" x-on:click="$refs.taskDueDate.showPicker ? $refs.taskDueDate.showPicker() : $refs.taskDueDate.focus()" aria-label="Abrir calendário da data final" class="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground">
-                                    <i class="ph ph-caret-down text-xs" aria-hidden="true"></i>
-                                </button>
-                            </div>
+                            <label for="task-due-date" class="mb-1.5 block text-xs font-medium text-foreground">Data final</label>
+                            <x-task-date-field id="task-due-date" model="form.dueDate" label="data final" />
                             @error('form.dueDate') <span class="mt-1 block text-xs text-red-500">{{ $message }}</span> @enderror
                         </div>
                     </div>
@@ -1573,92 +1798,83 @@
                     </div>
                 </div>
 
-                <div class="shrink-0 border-t border-border bg-background px-4 py-3 sm:px-5 sm:py-4 lg:px-6">
+                <aside wire:ignore wire:loading.attr="inert" wire:target="form.categoryId,createNewCategory" class="flex min-h-[22rem] flex-col border-t border-border bg-muted/40 p-4 sm:p-5 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:min-h-0 lg:overflow-hidden lg:border-l lg:border-t-0 lg:p-6" aria-label="Checklist da tarefa">
+                    <div class="flex items-center justify-between gap-3 mb-2 shrink-0">
+                        <div>
+                            <label class="block text-sm font-semibold tracking-tight text-foreground">Checklist</label>
+                            <p class="mt-0.5 text-xs text-muted-foreground">Etapas de execução da tarefa</p>
+                        </div>
+                        <span class="text-[11px] font-medium text-muted-foreground" x-text="checklist.items.length + (checklist.items.length === 1 ? ' item' : ' itens')"></span>
+                    </div>
+
+                    <div x-show="checklist.items.length" class="mb-5 shrink-0">
+                        <div class="flex items-center gap-3">
+                            <div class="h-2 flex-1 overflow-hidden rounded-full bg-secondary" role="progressbar" aria-label="Progresso do checklist" :aria-valuenow="checklist.percentage">
+                                <div class="h-full rounded-full bg-primary transition-[width] duration-150 ease-out motion-reduce:transition-none" :style="{ width: checklist.percentage + '%' }"></div>
+                            </div>
+                            <span class="shrink-0 text-[10px] font-medium text-muted-foreground" x-text="checklist.percentage + '%'"></span>
+                        </div>
+                    </div>
+
+                    <ul class="space-y-2 flex-1 overflow-y-auto custom-scrollbar mb-4 min-h-0">
+                        <template x-for="(item, index) in checklist.items" :key="index">
+                            <li class="group flex items-center rounded-md border border-border bg-card text-card-foreground shadow-sm transition-colors hover:bg-accent/50">
+                                <button type="button" x-on:click="checklist.enqueue({ method: 'toggleChecklistItem', index, id: item.id, completed: !item.is_completed })"
+                                    :disabled="mode === 'edit' && !item.id"
+                                    class="flex min-w-0 flex-1 items-center gap-3 p-2.5 text-left"
+                                    :aria-pressed="item.is_completed"
+                                    :aria-label="'Alternar conclusão de ' + item.label">
+                                    <span class="flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-sm border border-primary transition-colors"
+                                        :class="item.is_completed ? 'bg-primary text-primary-foreground' : 'bg-background'">
+                                        <i x-show="item.is_completed" class="ph ph-check text-[10px]" aria-hidden="true"></i>
+                                    </span>
+                                    <span class="min-w-0 flex-1 break-words text-sm" :class="item.is_completed ? 'text-muted-foreground line-through' : 'text-foreground'" x-text="item.label"></span>
+                                </button>
+
+                                <button type="button"
+                                    x-on:click="checklist.enqueue({ method: 'removeChecklistItem', index, id: item.id })"
+                                    :disabled="mode === 'edit' && !item.id"
+                                    :aria-label="'Remover ' + item.label + ' do checklist'"
+                                    class="mr-2.5 text-muted-foreground transition-colors hover:text-destructive focus:opacity-100 group-hover:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0">
+                                    <i class="ph ph-trash text-lg" aria-hidden="true"></i>
+                                </button>
+                            </li>
+                        </template>
+                        <li x-show="!checklist.items.length" class="flex flex-col items-center justify-center rounded-md border border-dashed border-border bg-background/50 px-6 py-10 text-center">
+                            <i class="ph ph-list-plus mb-2 text-3xl text-muted-foreground" aria-hidden="true"></i>
+                            <p class="text-xs font-medium text-foreground">Nenhum item adicionado.</p>
+                            <p class="text-xs text-muted-foreground">Cadastre as etapas da execução para acompanhar o andamento.</p>
+                        </li>
+                    </ul>
+
+                    <div class="flex gap-2 shrink-0 pt-2 border-t border-transparent">
+                        <input x-model="checklist.draft" type="text" placeholder="Adicionar etapa..." aria-label="Adicionar etapa"
+                            x-on:keydown.enter.prevent="if (!$event.isComposing && (mode === 'create' || $wire.form.taskId)) checklist.add()"
+                            class="h-9 min-w-0 flex-1 rounded-md border border-input bg-muted/60 px-3 text-sm shadow-sm outline-none placeholder:text-muted-foreground focus:bg-background focus:ring-2 focus:ring-ring">
+                        <button type="button" x-on:click="checklist.add()" :disabled="checklist.adding || (mode === 'edit' && !$wire.form.taskId)"
+                            aria-label="Adicionar item ao checklist"
+                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground shadow transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
+                            <i class="ph ph-plus font-bold" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </aside>
+                </div>
+
+                <div class="shrink-0 border-t border-border bg-background px-4 py-3 sm:px-5 sm:py-4 lg:col-start-1 lg:row-start-2 lg:px-6">
                     <div class="flex gap-3">
-                        <button type="button" x-on:click="$wire.closeModal()"
-                            class="h-9 flex-1 rounded-md border border-input bg-background px-4 text-sm font-medium shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground">
+                        <button type="button" x-on:click="closeTaskModal()"
+                            class="min-h-9 flex-1 rounded-md border border-input bg-background px-3 py-1.5 text-sm font-medium shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground sm:px-4">
                             Cancelar
                         </button>
-                        <button type="submit"
-                            class="h-9 flex-1 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90">
+                        <button type="submit" :disabled="Boolean(checklist.settled)"
+                            class="min-h-9 flex-1 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90 disabled:opacity-50 sm:px-4">
                             <span x-text="mode === 'create' ? 'Criar Tarefa' : 'Salvar Alterações'"></span>
                         </button>
                     </div>
                 </div>
                 </div>
 
-                <aside class="flex min-h-[22rem] flex-col border-t border-border bg-muted/40 p-4 sm:p-5 lg:min-h-0 lg:overflow-hidden lg:border-l lg:border-t-0 lg:p-6" aria-label="Checklist da tarefa">
-                    <div class="flex items-center justify-between gap-3 mb-2 shrink-0">
-                        <div>
-                            <label class="block text-sm font-semibold tracking-tight text-foreground">Checklist</label>
-                            <p class="mt-0.5 text-xs text-muted-foreground">Etapas de execução da tarefa</p>
-                        </div>
-                        <span class="text-[11px] font-medium text-muted-foreground">
-                            {{ count($form->checklistItems) }} {{ count($form->checklistItems) === 1 ? 'item' : 'itens' }}
-                        </span>
-                    </div>
-
-                    @php
-                        $totalItems = count($form->checklistItems);
-                        $completedItems = collect($form->checklistItems)->filter(fn($item) => !empty($item['is_completed']))->count();
-                        $percentage = $totalItems > 0 ? round(($completedItems / $totalItems) * 100) : 0;
-                    @endphp
-
-                    @if($totalItems > 0)
-                        <div class="mb-5 shrink-0">
-                            <div class="flex items-center gap-3">
-                                <div class="h-2 flex-1 overflow-hidden rounded-full bg-secondary">
-                                    <div class="h-full rounded-full bg-primary transition-[width] duration-300 ease-out" style="width: {{ $percentage }}%"></div>
-                                </div>
-                                <span class="shrink-0 text-[10px] font-medium text-muted-foreground">{{ $percentage }}%</span>
-                            </div>
-                        </div>
-                    @endif
-
-                    <ul class="space-y-2 flex-1 overflow-y-auto custom-scrollbar mb-4 min-h-0">
-                        @forelse ($form->checklistItems as $index => $item)
-                            <li wire:key="checklist-item-{{ $index }}"
-                                class="group flex items-center rounded-md border border-border bg-card text-card-foreground shadow-sm transition-colors hover:bg-accent/50">
-                                <button type="button" wire:click="toggleChecklistItem({{ $index }})"
-                                    class="flex min-w-0 flex-1 items-center gap-3 p-2.5 text-left"
-                                    aria-label="Alternar conclusão de {{ $item['label'] }}">
-                                    <span class="flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-sm border border-primary transition-colors {{ !empty($item['is_completed']) ? 'bg-primary text-primary-foreground' : 'bg-background' }}">
-                                        <i class="ph ph-check text-[10px] {{ !empty($item['is_completed']) ? '' : 'hidden' }}"></i>
-                                    </span>
-                                    <span class="flex-1 truncate text-sm {{ !empty($item['is_completed']) ? 'text-muted-foreground line-through' : 'text-foreground' }}">{{ $item['label'] }}</span>
-                                </button>
-
-                                <button type="button"
-                                    wire:click="removeChecklistItem({{ $index }})"
-                                    aria-label="Remover {{ $item['label'] }} do checklist"
-                                    class="mr-2.5 text-muted-foreground opacity-0 transition-colors hover:text-destructive focus:opacity-100 group-hover:opacity-100">
-                                    <i class="ph ph-trash text-lg"></i>
-                                </button>
-                            </li>
-                        @empty
-                            <li class="flex flex-col items-center justify-center rounded-md border border-dashed border-border bg-background/50 px-6 py-10 text-center">
-                                <i class="ph ph-list-plus mb-2 text-3xl text-muted-foreground"></i>
-                                <p class="text-xs font-medium text-foreground">Nenhum item adicionado.</p>
-                                <p class="text-xs text-muted-foreground">Cadastre as etapas da execução para acompanhar o andamento.</p>
-                            </li>
-                        @endforelse
-                    </ul>
-
-                    <div class="flex gap-2 shrink-0 pt-2 border-t border-transparent">
-                        <input wire:model.live="form.newChecklistItem" type="text" placeholder="Adicionar etapa..."
-                            wire:keydown.enter.prevent="addChecklistItem"
-                            class="h-9 flex-1 rounded-md border border-input bg-muted/60 px-3 text-sm shadow-sm outline-none placeholder:text-muted-foreground focus:bg-background focus:ring-2 focus:ring-ring">
-                        <button type="button" wire:click="addChecklistItem"
-                            aria-label="Adicionar item ao checklist"
-                            class="flex h-9 w-9 items-center justify-center rounded-md bg-primary text-primary-foreground shadow transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                            <i class="ph ph-plus font-bold"></i>
-                        </button>
-                    </div>
-                    @error('form.newChecklistItem') <span class="mt-1 block text-xs text-red-500">{{ $message }}</span> @enderror
-                </aside>
-                </div>
-
-                <section class="flex h-full flex-col overflow-hidden p-4 sm:p-6" x-show="modalView === 'attachments'">
+                <section class="flex min-h-0 flex-1 flex-col overflow-y-auto p-4 sm:p-6 custom-scrollbar" x-show="modalView === 'attachments'">
                     <div class="mb-4 flex shrink-0 items-start justify-between gap-3">
                         <div>
                             <h3 class="text-sm font-semibold tracking-tight text-foreground">Arquivos</h3>
@@ -1668,11 +1884,11 @@
                     </div>
 
                     @if ($form->taskId)
-                        <div class="mb-4 rounded-md border border-dashed border-border bg-muted/30 p-3">
+                        <div class="mb-4 shrink-0 rounded-md border border-dashed border-border bg-muted/30 p-3">
                             <label for="task-attachments" class="block text-xs font-medium text-foreground">Selecionar arquivos</label>
                             <p class="mt-1 text-[11px] text-muted-foreground">Até 5 arquivos por envio, com no máximo 10 MB cada. PDF, documentos, planilhas, imagens ou TXT.</p>
                             <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-                                <input id="task-attachments" type="file" wire:model="pendingAttachments" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.webp,.txt" class="block w-full text-xs text-muted-foreground file:mr-3 file:h-8 file:rounded-md file:border-0 file:bg-background file:px-3 file:text-xs file:font-medium file:text-foreground hover:file:bg-accent">
+                                <input id="task-attachments" type="file" wire:model="pendingAttachments" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.webp,.txt" class="block w-full min-w-0 text-xs text-muted-foreground file:mr-3 file:h-8 file:rounded-md file:border-0 file:bg-background file:px-3 file:text-xs file:font-medium file:text-foreground hover:file:bg-accent sm:flex-1">
                                 <button type="button" wire:click="uploadAttachments" wire:loading.attr="disabled" wire:target="pendingAttachments,uploadAttachments" class="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:opacity-60"><i class="ph ph-upload-simple text-sm" aria-hidden="true"></i>Enviar</button>
                             </div>
                             <div wire:loading wire:target="pendingAttachments,uploadAttachments" class="mt-2 text-xs text-muted-foreground">Preparando arquivos…</div>
@@ -1683,13 +1899,23 @@
                         <div class="mb-4 rounded-md border border-dashed border-border bg-muted/30 p-4 text-xs text-muted-foreground">Crie a tarefa antes de adicionar arquivos.</div>
                     @endif
 
-                    <ul class="min-h-0 flex-1 space-y-2 overflow-y-auto custom-scrollbar">
+                    <ul class="space-y-2">
                         @forelse ($form->attachments as $attachment)
                             <li wire:key="task-attachment-{{ $attachment['id'] }}" class="flex items-center gap-3 rounded-md border border-border bg-card p-3">
                                 <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"><i class="ph ph-file text-lg" aria-hidden="true"></i></span>
                                 <a href="{{ route('teams.tasks.attachments.download', ['team' => $team, 'task' => $form->taskId, 'attachment' => $attachment['id']]) }}" class="min-w-0 flex-1 truncate text-xs font-medium text-foreground hover:underline">{{ $attachment['name'] }}</a>
                                 <span class="hidden shrink-0 text-[10px] text-muted-foreground sm:inline">{{ number_format($attachment['size'] / 1024, 1, ',', '.') }} KB</span>
-                                <button type="button" wire:click="removeAttachment({{ $attachment['id'] }})" wire:confirm="Remover este arquivo?" aria-label="Remover {{ $attachment['name'] }}" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"><i class="ph ph-trash text-base" aria-hidden="true"></i></button>
+                                <button type="button" aria-haspopup="dialog" aria-label="Remover {{ $attachment['name'] }}"
+                                    x-on:click="$dispatch('confirm-action', {
+                                        title: 'Remover arquivo?',
+                                        message: @js('O arquivo “'.$attachment['name'].'” será removido permanentemente da tarefa.'),
+                                        label: 'Remover arquivo',
+                                        action: () => $wire.removeAttachment({{ $attachment['id'] }})
+                                    })"
+                                    wire:loading.attr="disabled" wire:target="removeAttachment({{ $attachment['id'] }})"
+                                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
+                                    <i class="ph ph-trash text-base" aria-hidden="true"></i>
+                                </button>
                             </li>
                         @empty
                             <li class="flex flex-col items-center justify-center rounded-md border border-dashed border-border bg-muted/20 px-6 py-10 text-center"><i class="ph ph-files mb-2 text-3xl text-muted-foreground" aria-hidden="true"></i><p class="text-xs font-medium text-foreground">Nenhum arquivo anexado.</p></li>
@@ -1744,6 +1970,11 @@
                                                     @php
                                                         $formatHistoryValue = static function (mixed $value) use ($key, $users): string {
                                                             if (! is_array($value)) {
+                                                                if (in_array($key, ['start_date', 'due_date'], true)
+                                                                    && preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:[ T]|$)/', (string) $value, $parts)) {
+                                                                    return "{$parts[3]}/{$parts[2]}/{$parts[1]}";
+                                                                }
+
                                                                 return (string) $value;
                                                             }
 
@@ -1835,6 +2066,7 @@
                 </div>
 
             </form>
+            @endif
         </div>
     </div>
     <style>

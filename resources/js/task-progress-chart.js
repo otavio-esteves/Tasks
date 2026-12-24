@@ -1,0 +1,115 @@
+const countFormat = new Intl.NumberFormat('pt-BR');
+const percentFormat = new Intl.NumberFormat('pt-BR', {
+    style: 'percent',
+    maximumFractionDigits: 1,
+});
+const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'UTC' });
+
+document.addEventListener('alpine:init', () => {
+    window.Alpine.data('taskProgressChart', (periods) => {
+        let chart;
+        let themeObserver;
+        let loading = false;
+        let destroyed = false;
+
+        return {
+            async draw() {
+                if (chart || loading) return;
+
+                loading = true;
+                const {
+                    Chart, CategoryScale, LinearScale, LineController, LineElement, PointElement, Tooltip,
+                } = await import('chart.js');
+
+                if (destroyed) return;
+
+                Chart.register(CategoryScale, LinearScale, LineController, LineElement, PointElement, Tooltip);
+
+                const canvas = this.$refs.chart;
+                const themeColor = (token) => `hsl(${getComputedStyle(canvas).getPropertyValue(token)})`;
+                const ticks = { color: () => themeColor('--muted-foreground') };
+                const progressColor = '#3b82f6';
+                const completionColor = '#059669';
+                const completionPoints = periods.filter((period) => period.completion_percentage !== null).length;
+
+                chart = new Chart(canvas, {
+                    type: 'line',
+                    data: {
+                        labels: periods.map((period) => period.label),
+                        datasets: [
+                            {
+                                label: 'Em andamento',
+                                data: periods.map((period) => period.in_progress),
+                                yAxisID: 'inProgress',
+                                borderColor: progressColor,
+                                backgroundColor: progressColor,
+                                pointRadius: periods.length <= 24 ? 3 : 0,
+                            },
+                            {
+                                label: 'Taxa de conclusão',
+                                data: periods.map((period) => period.completion_percentage),
+                                yAxisID: 'completion',
+                                borderColor: completionColor,
+                                backgroundColor: completionColor,
+                                borderDash: [5, 4],
+                                pointRadius: completionPoints <= 24 ? 3 : 0,
+                                spanGaps: true,
+                            },
+                        ],
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        animation: false,
+                        interaction: { mode: 'index', intersect: false },
+                        elements: { line: { borderWidth: 2 }, point: { hoverRadius: 5 } },
+                        scales: {
+                            x: { ticks: { ...ticks, maxRotation: 0 }, grid: { display: false } },
+                            inProgress: {
+                                type: 'linear',
+                                position: 'left',
+                                min: 0,
+                                suggestedMax: 1,
+                                ticks: { ...ticks, precision: 0, maxTicksLimit: 5 },
+                                grid: { color: () => themeColor('--border') },
+                            },
+                            completion: {
+                                type: 'linear',
+                                position: 'right',
+                                min: 0,
+                                max: 100,
+                                ticks: { ...ticks, stepSize: 25, callback: (value) => `${value}%` },
+                                grid: { drawOnChartArea: false },
+                            },
+                        },
+                        plugins: {
+                            tooltip: {
+                                callbacks: {
+                                    title: ([item]) => {
+                                        const period = periods[item.dataIndex];
+                                        return `${period.label} · ${dateFormat.format(new Date(period.date))}`;
+                                    },
+                                    label: ({ dataset, parsed }) => {
+                                        const value = dataset.yAxisID === 'completion'
+                                            ? percentFormat.format(parsed.y / 100)
+                                            : countFormat.format(parsed.y);
+                                        return `${dataset.label}: ${value}`;
+                                    },
+                                },
+                            },
+                        },
+                    },
+                });
+
+                themeObserver = new MutationObserver(() => chart.update('none'));
+                themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+            },
+
+            destroy() {
+                destroyed = true;
+                themeObserver?.disconnect();
+                chart?.destroy();
+            },
+        };
+    });
+});

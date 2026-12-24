@@ -44,6 +44,7 @@ class TaskAuthorizationTest extends TestCase
             ->test(TaskManager::class, ['team' => $team])
             ->call('edit', $task->id)
             ->assertSet('form.taskId', $task->id)
+            ->assertDontSee('aria-label="Excluir tarefa"', false)
             ->set('form.title', 'Tarefa atualizada')
             ->set('form.categoryId', $category->id)
             ->call('save')
@@ -89,6 +90,8 @@ class TaskAuthorizationTest extends TestCase
             ->set('form.title', 'Titulo nao salvo')
             ->set('form.newChecklistItem', 'Nova etapa automatica')
             ->call('closeModal')
+            ->assertReturned(true)
+            ->assertDispatched('task-modal-closed')
             ->assertHasNoErrors();
 
         $this->assertDatabaseHas('task_checklists', [
@@ -305,7 +308,12 @@ class TaskAuthorizationTest extends TestCase
 
         Livewire::actingAs($admin)
             ->test(TaskManager::class, ['team' => $team])
+            ->call('edit', $task->id)
+            ->assertSee('aria-label="Excluir tarefa"', false)
             ->call('delete', $task->id)
+            ->assertSet('form.taskId', null)
+            ->assertDispatched('task-modal-closed')
+            ->assertDispatched('task-deleted')
             ->assertHasNoErrors();
 
         $this->assertSoftDeleted('tasks', [

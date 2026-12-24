@@ -9,7 +9,6 @@ use App\Models\Category;
 use App\Models\Task;
 use App\Models\Team;
 use App\Models\User;
-use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use InvalidArgumentException;
 use Livewire\Livewire;
@@ -241,6 +240,44 @@ class TaskListingTest extends TestCase
         $this->assertSame([$pending->id], $listing->tasks->pluck('id')->all());
     }
 
+    public function test_the_filter_panel_accepts_multiple_statuses_and_keeps_quick_filters_independent(): void
+    {
+        $team = Team::factory()->create();
+        $category = Category::factory()->for($team)->create();
+        $user = User::factory()->forTeam($team)->create();
+
+        Task::factory()->forCategory($category)->create(['title' => 'Reparar fachada', 'status' => TaskStatus::Pending]);
+        Task::factory()->forCategory($category)->create(['title' => 'Conferir luminárias', 'status' => TaskStatus::InProgress]);
+        Task::factory()->forCategory($category)->create(['title' => 'Revisar inventário', 'status' => TaskStatus::Completed]);
+
+        Livewire::actingAs($user)
+            ->test(TaskManager::class, ['team' => $team])
+            ->assertSeeHtml('id="task-status-filter"')
+            ->call('toggleFilterStatus', TaskStatus::Pending->value)
+            ->call('toggleFilterStatus', TaskStatus::Completed->value)
+            ->assertSet('filterStatuses', [TaskStatus::Pending->value, TaskStatus::Completed->value])
+            ->assertSee('Pendente, Concluído')
+            ->assertSet('quickFilter', '')
+            ->assertSee('Reparar fachada')
+            ->assertSee('Revisar inventário')
+            ->assertDontSee('Conferir luminárias')
+            ->call('applyQuickFilter', 'pending')
+            ->assertSet('filterStatuses', [TaskStatus::Pending->value, TaskStatus::Completed->value])
+            ->assertSet('quickFilter', 'pending')
+            ->assertSee('Reparar fachada')
+            ->assertDontSee('Revisar inventário')
+            ->call('toggleFilterStatus', TaskStatus::Pending->value)
+            ->assertSet('quickFilter', '')
+            ->assertSet('filterStatuses', [TaskStatus::Completed->value])
+            ->assertSee('Revisar inventário')
+            ->assertDontSee('Reparar fachada')
+            ->call('applyQuickFilter', 'total')
+            ->assertSet('filterStatuses', [])
+            ->assertSee('Reparar fachada')
+            ->assertSee('Conferir luminárias')
+            ->assertSee('Revisar inventário');
+    }
+
     public function test_opening_indicators_resets_the_task_filters_to_their_defaults(): void
     {
         $team = Team::factory()->create();
@@ -282,8 +319,8 @@ class TaskListingTest extends TestCase
         $counts = collect($listing->monthlyTasks)->pluck('value', 'label');
 
         $this->assertCount(12, $listing->monthlyTasks);
-        $this->assertSame(2, $counts[Carbon::create($year, 3, 1)->translatedFormat('M/y')]);
-        $this->assertSame(1, $counts[Carbon::create($year, 11, 1)->translatedFormat('M/y')]);
+        $this->assertSame(2, $counts['mar/25']);
+        $this->assertSame(1, $counts['nov/25']);
 
         $daily = app(ListTasks::class)->handle($team->id, filters: [
             'indicator_start_date' => "{$year}-03-01",
@@ -293,6 +330,76 @@ class TaskListingTest extends TestCase
 
         $this->assertCount(3, $daily->monthlyTasks);
         $this->assertSame(2, $daily->monthlyTasks[0]['value']);
+    }
+
+    public function test_indicators_show_task_completion_from_the_checklist_and_status(): void
+    {
+        $team = Team::factory()->create();
+        $category = Category::factory()->for($team)->create();
+        $user = User::factory()->forTeam($team)->create(['name' => 'Pessoa responsável']);
+        $partial = Task::factory()->forCategory($category)->create(['status' => TaskStatus::InProgress]);
+        $partial->assignees()->attach($user);
+        $partial->checklistItems()->createMany([
+            ['label' => 'Etapa concluída', 'is_completed' => true, 'sort_order' => 0],
+            ['label' => 'Etapa por fazer', 'is_completed' => false, 'sort_order' => 1],
+            ['label' => 'Última etapa', 'is_completed' => false, 'sort_order' => 2],
+        ]);
+        Task::factory()->forCategory($category)->create(['status' => TaskStatus::InProgress]);
+        $completed = Task::factory()->forCategory($category)->create(['status' => TaskStatus::Completed]);
+        $completed->checklistItems()->create(['label' => 'Etapa sem marcação', 'is_completed' => false, 'sort_order' => 0]);
+
+        Livewire::actingAs($user)
+            ->withQueryParams(['view' => 'indicators'])
+            ->test(TaskManager::class, ['team' => $team])
+            ->assertSeeInOrder(['Distribuição de tarefas', 'Progresso por tarefa', 'Andamento e conclusão'])
+            ->assertSee('Pessoa responsável')
+            ->assertSeeHtml('aria-valuenow="0"')
+            ->assertSeeHtml('aria-valuenow="33"')
+            ->assertSeeHtml('aria-valuenow="100"')
+            ->call('edit', $partial->id)
+            ->call('toggleChecklistItem', 1)
+            ->assertDontSeeHtml('aria-valuenow="33"')
+            ->assertSeeHtml('aria-valuenow="67"');
+    }
+
+    public function test_indicator_progress_counts_current_status_and_uses_all_tasks_in_each_period_as_the_denominator(): void
+    {
+        $team = Team::factory()->create();
+        $category = Category::factory()->for($team)->create();
+        $otherCategory = Category::factory()->for($team)->create();
+
+        Task::factory()->forCategory($category)->create(['start_date' => '2025-03-01', 'status' => TaskStatus::InProgress]);
+        Task::factory()->forCategory($category)->create(['start_date' => '2025-03-01', 'status' => TaskStatus::Pending]);
+        Task::factory()->forCategory($category)->create(['start_date' => '2025-03-02', 'status' => TaskStatus::Completed]);
+        Task::factory()->forCategory($category)->create(['start_date' => '2025-02-28', 'status' => TaskStatus::Completed]);
+        Task::factory()->forCategory($category)->create(['start_date' => null, 'status' => TaskStatus::Completed]);
+        Task::factory()->forCategory($otherCategory)->create(['start_date' => '2025-03-01', 'status' => TaskStatus::Completed]);
+        Task::factory()->forCategory($category)->create(['start_date' => '2025-03-01', 'status' => TaskStatus::Completed])->delete();
+
+        $filters = [
+            'category_id' => $category->id,
+            'indicator_start_date' => '2025-03-01',
+            'indicator_end_date' => '2025-03-03',
+        ];
+
+        $monthly = app(ListTasks::class)->handle($team->id, filters: $filters);
+        $this->assertCount(1, $monthly->monthlyTasks);
+        $this->assertSame(3, $monthly->monthlyTasks[0]['value']);
+        $this->assertSame(1, $monthly->monthlyTasks[0]['in_progress']);
+        $this->assertSame(33.3, $monthly->monthlyTasks[0]['completion_percentage']);
+
+        $daily = app(ListTasks::class)->handle($team->id, filters: [...$filters, 'indicator_grouping' => 'daily']);
+        $this->assertSame([1, 0, 0], array_column($daily->monthlyTasks, 'in_progress'));
+        $this->assertSame([0.0, 100.0, null], array_column($daily->monthlyTasks, 'completion_percentage'));
+
+        Livewire::actingAs(User::factory()->forTeam($team)->create())
+            ->test(TaskManager::class, ['team' => $team])
+            ->call('selectPanel', 'indicators')
+            ->set('indicatorStartDate', '2025-03-01')
+            ->set('indicatorEndDate', '2025-03-03')
+            ->set('filterCategoryId', (string) $category->id)
+            ->assertSee('Andamento e conclusão')
+            ->assertSee('33,3%');
     }
 
     public function test_indicator_period_accepts_366_daily_points_and_rejects_larger_ranges(): void
@@ -343,6 +450,7 @@ class TaskListingTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(TaskManager::class, ['team' => $team])
+            ->call('selectPanel', 'indicators')
             ->set('indicatorStartDate', '2024-01-01')
             ->set('indicatorEndDate', '2025-01-01')
             ->set('indicatorGrouping', 'daily')

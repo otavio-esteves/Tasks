@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * @property int $team_id
+ * @property list<string>|null $default_checklist
  */
 class Category extends Model
 {
@@ -18,6 +19,11 @@ class Category extends Model
     use SoftDeletes;
 
     protected $fillable = ['team_id', 'name', 'slug', 'description'];
+
+    protected function casts(): array
+    {
+        return ['default_checklist' => 'array'];
+    }
 
     public function team(): BelongsTo
     {

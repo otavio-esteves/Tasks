@@ -94,6 +94,20 @@
     border-radius: 9999px;
 }
 
+@media (max-height: 34rem) {
+    .task-filter-panel {
+        max-height: calc(100dvh - 6.5rem);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .task-filter-panel [data-select-options] {
+        position: static;
+        max-height: 9rem;
+        box-shadow: none;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     #sidebar,
     #sidebarOverlay {

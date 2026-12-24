@@ -11,6 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use RuntimeException;
 use Tests\TestCase;
 
 class TaskAttachmentTest extends TestCase
@@ -67,6 +68,31 @@ class TaskAttachmentTest extends TestCase
 
         $this->assertDatabaseCount('task_attachments', 0);
         Storage::disk('local')->assertDirectoryEmpty('task-attachments');
+    }
+
+    public function test_interrupted_batch_leaves_neither_attachments_nor_files(): void
+    {
+        Storage::fake('local');
+        $team = Team::factory()->create();
+        $user = User::factory()->forTeam($team)->create();
+        $task = Task::factory()->forTeam($team)->create();
+
+        TaskAttachment::creating(function (TaskAttachment $attachment): void {
+            if ($attachment->original_name === 'segundo.pdf') {
+                throw new RuntimeException('Simulated persistence failure.');
+            }
+        });
+
+        Livewire::actingAs($user)->test(TaskManager::class, ['team' => $team])
+            ->call('edit', $task->id)
+            ->set('pendingAttachments', [
+                UploadedFile::fake()->create('primeiro.pdf', 120, 'application/pdf'),
+                UploadedFile::fake()->create('segundo.pdf', 120, 'application/pdf'),
+            ])
+            ->call('uploadAttachments')->assertSet('form.attachments', []);
+
+        $this->assertDatabaseCount('task_attachments', 0);
+        Storage::disk('local')->assertDirectoryEmpty("task-attachments/{$task->id}");
     }
 
     public function test_team_user_can_download_own_team_attachment_only(): void

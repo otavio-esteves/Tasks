@@ -111,6 +111,7 @@ class MyWorkTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(TaskManager::class, ['team' => $primaryTeam])
+            ->call('selectPanel', 'my-work')
             ->assertSee('Meu Trabalho <span class="font-normal text-muted-foreground">/ Usuário de teste</span>', false)
             ->assertSee('data-testid="my-work-status-select"', false)
             ->assertSee('aria-controls="my-work-status-options"', false)
@@ -144,6 +145,7 @@ class MyWorkTest extends TestCase
 
         $component = Livewire::actingAs($user)
             ->test(TaskManager::class, ['team' => $primaryTeam])
+            ->call('selectPanel', 'my-work')
             ->assertSee('data-testid="my-work-status-'.$task->id.'"', false)
             ->assertSee('wire:click="cycleMyWorkStatus('.$additionalTeam->id.', '.$task->id.')"', false)
             ->call('cycleMyWorkStatus', $additionalTeam->id, $task->id)

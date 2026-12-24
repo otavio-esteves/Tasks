@@ -47,19 +47,19 @@ class TaskLivewireTest extends TestCase
             ->assertDontSee('data-testid="admin-system-menu-trigger"', false);
     }
 
-    public function test_team_user_can_open_administrator_login_from_sidebar(): void
+    public function test_team_user_can_open_login_from_sidebar(): void
     {
         $team = Team::factory()->create();
         $user = User::factory()->forTeam($team)->create();
 
         Livewire::actingAs($user)
             ->test(TaskManager::class, ['team' => $team])
-            ->assertSee('data-testid="administrator-login-trigger"', false)
-            ->call('administratorLogin')
-            ->assertRedirect(route('login', ['admin' => 1]));
+            ->assertSee('data-testid="login-trigger"', false)
+            ->call('openLogin')
+            ->assertRedirect(route('login'));
 
         $this->assertGuest();
-        $this->get(route('login', ['admin' => 1]))->assertOk();
+        $this->get(route('login'))->assertOk();
     }
 
     public function test_admin_sidebar_links_all_teams_and_exposes_system_settings(): void
@@ -72,7 +72,7 @@ class TaskLivewireTest extends TestCase
             ->get(route('teams.tasks', $currentTeam))
             ->assertOk()
             ->assertSee('data-testid="admin-system-menu-trigger"', false)
-            ->assertDontSee('data-testid="administrator-login-trigger"', false)
+            ->assertDontSee('data-testid="login-trigger"', false)
             ->assertSee('data-testid="admin-system-settings-dialog"', false)
             ->assertDontSee('x-on:click="systemOpen = !systemOpen"', false)
             ->assertSee('Configurações administrativas')
@@ -214,6 +214,47 @@ class TaskLivewireTest extends TestCase
             ->call('startInlineEdit', $task->id, 'category_id')
             ->assertSee('data-testid="inline-category-options"', false)
             ->assertSee('min-w-52', false);
+    }
+
+    public function test_inline_due_date_cannot_precede_the_start_date(): void
+    {
+        $team = Team::factory()->create();
+        $user = User::factory()->forTeam($team)->create();
+        $task = Task::factory()->forTeam($team)->create([
+            'start_date' => '2026-06-15',
+            'due_date' => '2026-06-30',
+        ]);
+
+        Livewire::actingAs($user)->test(TaskManager::class, ['team' => $team])
+            ->call('startInlineEdit', $task->id, 'due_date')
+            ->set('inlineEditValue', '2026-06-01')
+            ->call('saveInlineEdit')
+            ->assertHasErrors('inlineEditValue');
+
+        $this->assertSame('2026-06-30', $task->refresh()->due_date->toDateString());
+    }
+
+    public function test_checking_items_in_two_tabs_preserves_both_changes(): void
+    {
+        $team = Team::factory()->create();
+        $user = User::factory()->forTeam($team)->create();
+        $task = Task::factory()->forTeam($team)->create();
+        $task->checklistItems()->createMany([
+            ['label' => 'Primeira etapa', 'sort_order' => 0, 'is_completed' => false],
+            ['label' => 'Segunda etapa', 'sort_order' => 1, 'is_completed' => false],
+        ]);
+
+        Livewire::actingAs($user);
+        $firstTab = Livewire::test(TaskManager::class, ['team' => $team])->call('edit', $task->id);
+        $secondTab = Livewire::test(TaskManager::class, ['team' => $team])->call('edit', $task->id);
+        $firstTab->call('toggleChecklistItem', 0)->assertReturned(true);
+        $secondTab->call('toggleChecklistItem', 1)->assertReturned(true);
+        $firstTab->set('form.title', 'Alteração sem sobrescrever o checklist')
+            ->set('form.newChecklistItem', 'Terceira etapa')
+            ->call('save')->assertHasNoErrors();
+
+        $this->assertSame([true, true, false], $task->checklistItems()->pluck('is_completed')->all());
+        $this->assertSame('Terceira etapa', $task->checklistItems()->get()->last()->label);
     }
 
     public function test_inline_priority_and_status_controls_update_task_without_opening_form(): void
@@ -419,6 +460,7 @@ class TaskLivewireTest extends TestCase
             ->call('edit', $task->id)
             ->set('form.newChecklistItem', 'Etapa 1')
             ->call('addChecklistItem')
+            ->assertReturned(true)
             ->assertCount('form.checklistItems', 1)
             ->assertSet('form.checklistItems.0.label', 'Etapa 1');
 
@@ -431,6 +473,7 @@ class TaskLivewireTest extends TestCase
             ->test(TaskManager::class, ['team' => $team])
             ->call('edit', $task->id)
             ->call('toggleChecklistItem', 0)
+            ->assertReturned(true)
             ->assertSet('form.checklistItems.0.is_completed', true);
 
         $this->assertDatabaseHas('task_checklists', [

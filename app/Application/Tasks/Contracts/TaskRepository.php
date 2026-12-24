@@ -2,6 +2,7 @@
 
 namespace App\Application\Tasks\Contracts;
 
+use App\Application\Tasks\Data\ChecklistChangeData;
 use App\Application\Tasks\Data\CreateTaskData;
 use App\Application\Tasks\Data\TaskListResult;
 use App\Application\Tasks\Data\TaskReportResult;
@@ -17,16 +18,24 @@ interface TaskRepository
 
     public function findByIdForTeam(int $teamId, int $taskId): ?Task;
 
-    public function update(Task $task, int $userId, UpdateTaskData $data): Task;
+    public function update(
+        Task $task,
+        int $userId,
+        UpdateTaskData $data,
+        bool $writeChecklist = true,
+        ?ChecklistChangeData $checklistChange = null,
+    ): Task;
+
+    public function changeChecklist(Task $task, int $userId, ChecklistChangeData $change): Task;
 
     public function changeStatus(Task $task, int $userId, TaskStatus $status): Task;
 
     public function delete(Task $task): void;
 
     /**
-     * @param  array{category_id?:int|null,assignee_id?:int|null,status?:string|null,urgent?:bool|null,quick_filter?:'pending'|'urgent'|'in_progress'|'completed'|'overdue'|null,indicator_start_date?:string|null,indicator_end_date?:string|null,indicator_grouping?:'daily'|'weekly'|'monthly'|'yearly'|null}  $filters
+     * @param  array{category_id?:int|null,assignee_id?:int|null,status?:string|null,statuses?:list<string>,urgent?:bool|null,quick_filter?:'pending'|'urgent'|'in_progress'|'completed'|'overdue'|null,indicator_start_date?:string|null,indicator_end_date?:string|null,indicator_grouping?:'daily'|'weekly'|'monthly'|'yearly'|null}  $filters
      */
-    public function listForTeam(int $teamId, string $search = '', array $filters = [], int $perPage = 15): TaskListResult;
+    public function listForTeam(int $teamId, string $search = '', array $filters = [], int $perPage = 15, bool $includePeriods = true): TaskListResult;
 
     /**
      * @param  list<string>  $statuses

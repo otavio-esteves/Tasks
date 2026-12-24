@@ -3,12 +3,14 @@
 namespace App\Infrastructure\Persistence\Eloquent;
 
 use App\Application\Tasks\Contracts\TaskRepository;
+use App\Application\Tasks\Data\ChecklistChangeData;
 use App\Application\Tasks\Data\ChecklistItemData;
 use App\Application\Tasks\Data\CreateTaskData;
 use App\Application\Tasks\Data\IndicatorPeriodData;
 use App\Application\Tasks\Data\TaskListResult;
 use App\Application\Tasks\Data\TaskReportResult;
 use App\Application\Tasks\Data\UpdateTaskData;
+use App\Domain\Tasks\Exceptions\TaskNotFound;
 use App\Domain\Tasks\Exceptions\TaskReportTooLarge;
 use App\Domain\Tasks\TaskStatus;
 use App\Models\Task;
@@ -56,12 +58,17 @@ class EloquentTaskRepository implements TaskRepository
             ->first();
     }
 
-    public function update(Task $task, int $userId, UpdateTaskData $data): Task
-    {
-        return DB::transaction(function () use ($task, $userId, $data): Task {
+    public function update(
+        Task $task,
+        int $userId,
+        UpdateTaskData $data,
+        bool $writeChecklist = true,
+        ?ChecklistChangeData $checklistChange = null,
+    ): Task {
+        return DB::transaction(function () use ($task, $userId, $data, $writeChecklist, $checklistChange): Task {
+            $task = $this->lockTask($task);
             $original = $task->getOriginal();
 
-            $oldChecklist = $this->checklistSnapshot($task);
             $oldAssigneeIds = $task->assignees->pluck('id')->map(fn ($id): int => (int) $id)->sort()->values()->all();
 
             $task->fill($data->toPersistenceArray());
@@ -118,12 +125,10 @@ class EloquentTaskRepository implements TaskRepository
                 $metadata['assignee_ids'] = ['from' => $oldAssigneeIds, 'to' => $newAssigneeIds];
             }
 
-            $checklistLogs = $this->syncChecklist($task, $data);
-            $logs = [...$logs, ...$checklistLogs];
-            $newChecklist = $this->checklistSnapshotFromData($data);
-
-            if ($oldChecklist !== $newChecklist) {
-                $metadata['checklist'] = ['from' => $oldChecklist, 'to' => $newChecklist];
+            if ($checklistChange !== null) {
+                $logs = [...$logs, ...$this->applyChecklist($task, $this->checklistWithChange($task, $checklistChange), $metadata)];
+            } elseif ($writeChecklist) {
+                $logs = [...$logs, ...$this->applyChecklist($task, $data->checklistItems, $metadata)];
             }
 
             if ($logs !== []) {
@@ -138,10 +143,76 @@ class EloquentTaskRepository implements TaskRepository
         });
     }
 
+    public function changeChecklist(Task $task, int $userId, ChecklistChangeData $change): Task
+    {
+        return DB::transaction(function () use ($task, $userId, $change): Task {
+            $task = $this->lockTask($task);
+            $metadata = [];
+            $logs = $this->applyChecklist($task, $this->checklistWithChange($task, $change), $metadata);
+            if ($logs !== []) {
+                $task->histories()->create([
+                    'description' => implode("\n", $logs),
+                    'user_id' => $userId,
+                    'metadata' => $metadata,
+                ]);
+            }
+
+            return $task->load(['checklistItems', 'histories.user']);
+        });
+    }
+
+    /** @return list<ChecklistItemData> */
+    private function checklistWithChange(Task $task, ChecklistChangeData $change): array
+    {
+        $items = [];
+        foreach ($task->checklistItems as $item) {
+            if ($item->id !== $change->itemId) {
+                $items[] = ChecklistItemData::fromModel($item);
+            } elseif ($change->completed !== null) {
+                $items[] = new ChecklistItemData($item->label, $change->completed, $item->sort_order, $item->id);
+            }
+        }
+
+        if ($change->newLabel !== null) {
+            $nextOrder = ($task->checklistItems->max('sort_order') ?? -1) + 1;
+            $items[] = new ChecklistItemData($change->newLabel, false, $nextOrder);
+        }
+
+        return $items;
+    }
+
+    private function lockTask(Task $task): Task
+    {
+        return Task::query()->forTeam($task->team_id)->lockForUpdate()->find($task->id)
+            ?? throw new TaskNotFound;
+    }
+
     /**
+     * @param  list<ChecklistItemData>  $items
+     * @param  array<string, mixed>  $metadata
      * @return list<string>
      */
-    private function syncChecklist(Task $task, UpdateTaskData $data): array
+    private function applyChecklist(Task $task, array $items, array &$metadata): array
+    {
+        $oldChecklist = $this->checklistSnapshot($task);
+        $logs = $this->syncChecklist($task, $items);
+        $newChecklist = array_map(fn (ChecklistItemData $item): array => [
+            'label' => $item->label,
+            'is_completed' => $item->isCompleted,
+        ], $items);
+
+        if ($oldChecklist !== $newChecklist) {
+            $metadata['checklist'] = ['from' => $oldChecklist, 'to' => $newChecklist];
+        }
+
+        return $logs;
+    }
+
+    /**
+     * @param  list<ChecklistItemData>  $items
+     * @return list<string>
+     */
+    private function syncChecklist(Task $task, array $items): array
     {
         /** @var array<int, TaskChecklist> $existing */
         $existing = $task->checklistItems->keyBy('id')->all();
@@ -149,7 +220,7 @@ class EloquentTaskRepository implements TaskRepository
         $logs = [];
         $orderChanged = false;
 
-        foreach ($data->checklistItems as $checklistItem) {
+        foreach ($items as $checklistItem) {
             $item = $checklistItem->id !== null
                 ? ($existing[$checklistItem->id] ?? null)
                 : null;
@@ -212,17 +283,6 @@ class EloquentTaskRepository implements TaskRepository
         ])->all());
     }
 
-    /**
-     * @return list<array{label:string,is_completed:bool}>
-     */
-    private function checklistSnapshotFromData(UpdateTaskData $data): array
-    {
-        return array_map(fn (ChecklistItemData $item): array => [
-            'label' => $item->label,
-            'is_completed' => $item->isCompleted,
-        ], $data->checklistItems);
-    }
-
     public function changeStatus(Task $task, int $userId, TaskStatus $status): Task
     {
         return DB::transaction(function () use ($task, $userId, $status): Task {
@@ -250,11 +310,12 @@ class EloquentTaskRepository implements TaskRepository
         });
     }
 
-    public function listForTeam(int $teamId, string $search = '', array $filters = [], int $perPage = 15): TaskListResult
+    public function listForTeam(int $teamId, string $search = '', array $filters = [], int $perPage = 15, bool $includePeriods = true): TaskListResult
     {
         $categoryId = isset($filters['category_id']) ? (int) $filters['category_id'] : null;
         $assigneeId = isset($filters['assignee_id']) ? (int) $filters['assignee_id'] : null;
         $status = $filters['status'] ?? null;
+        $statuses = $status !== null && $status !== '' ? [$status] : ($filters['statuses'] ?? []);
         $urgent = $filters['urgent'] ?? null;
         $quickFilter = $filters['quick_filter'] ?? null;
         $indicatorStartDate = $filters['indicator_start_date'] ?? null;
@@ -268,7 +329,7 @@ class EloquentTaskRepository implements TaskRepository
             ->search($search)
             ->when($categoryId, fn ($query) => $query->where('category_id', $categoryId))
             ->when($assigneeId, fn ($query) => $query->whereHas('assignees', fn ($assignees) => $assignees->whereKey($assigneeId)))
-            ->when($status !== null && $status !== '', fn ($query) => $query->where('status', $status))
+            ->when($statuses !== [], fn ($query) => $query->whereIn('status', $statuses))
             ->when($urgent !== null, fn ($query) => $query->where('is_urgent', (bool) $urgent));
 
         $listQuery = clone $baseQuery;
@@ -279,26 +340,27 @@ class EloquentTaskRepository implements TaskRepository
             ->when($quickFilter === 'pending', fn ($query) => $query->where('status', TaskStatus::Pending->value))
             ->when($quickFilter === 'in_progress', fn ($query) => $query->where('status', TaskStatus::InProgress->value))
             ->when($quickFilter === 'completed', fn ($query) => $query->where('status', TaskStatus::Completed->value))
-            ->when($quickFilter === 'overdue', fn ($query) => $query
-                ->whereDate('due_date', '<', $today)
-                ->where('status', '!=', TaskStatus::Completed->value));
+            ->when($quickFilter === 'overdue', fn ($query) => $query->overdue($today));
 
         $tasks = $listQuery
+            ->withCount([
+                'checklistItems',
+                'checklistItems as completed_checklist_items_count' => fn ($query) => $query->where('is_completed', true),
+            ])
             ->orderBy('created_at', 'desc')
             ->orderBy('id', 'desc')
             ->paginate($perPage);
 
         $summaryBase = clone $baseQuery;
-        if ($status !== TaskStatus::Completed->value) {
+        if ($statuses !== [TaskStatus::Completed->value]) {
             $summaryBase->where('status', '!=', TaskStatus::Completed->value);
         }
 
         $summary = [
-            'total' => (clone $baseQuery)->toBase()->count(),
+            'total' => $quickFilter === null ? $tasks->total() : (clone $baseQuery)->toBase()->count(),
             'urgent' => (clone $summaryBase)->where('is_urgent', true)->toBase()->count(),
             'overdue' => (clone $summaryBase)
-                ->whereDate('due_date', '<', $today)
-                ->where('status', '!=', TaskStatus::Completed->value)
+                ->overdue($today)
                 ->toBase()->count(),
             'in_progress' => (clone $summaryBase)->where('status', TaskStatus::InProgress->value)->toBase()->count(),
             'completed' => (clone $baseQuery)->where('status', TaskStatus::Completed->value)->toBase()->count(),
@@ -307,7 +369,7 @@ class EloquentTaskRepository implements TaskRepository
         return new TaskListResult(
             $tasks,
             $summary,
-            $this->periodTaskCounts($baseQuery, $indicatorStartDate, $indicatorEndDate, $indicatorGrouping),
+            $includePeriods ? $this->periodTaskCounts($baseQuery, $indicatorStartDate, $indicatorEndDate, $indicatorGrouping) : [],
         );
     }
 
@@ -317,16 +379,9 @@ class EloquentTaskRepository implements TaskRepository
      */
     public function listAssignedToUser(User $user, int $perPage = 15, array $statuses = []): LengthAwarePaginator
     {
-        $teamIds = $user->additionalTeams()->pluck('teams.id')->all();
-
-        if ($user->team_id !== null) {
-            $teamIds[] = $user->team_id;
-        }
-
-        return Task::query()
+        return $this->tasksAccessibleTo($user)
             ->with('team')
             ->whereHas('assignees', fn ($query) => $query->whereKey($user->id))
-            ->when(! $user->isAdmin(), fn ($query) => $query->whereIn('team_id', $teamIds))
             ->when($statuses !== [], fn ($query) => $query->whereIn('status', $statuses))
             ->orderByRaw('CASE WHEN status = ? THEN 1 ELSE 0 END', [TaskStatus::Completed->value])
             ->orderByRaw('CASE WHEN due_date IS NULL THEN 1 ELSE 0 END')
@@ -437,7 +492,7 @@ class EloquentTaskRepository implements TaskRepository
         ]);
     }
 
-    /** @return list<array{label:string,value:int}> */
+    /** @return list<array{label:string,date:string,value:int,in_progress:int,completion_percentage:float|null}> */
     private function periodTaskCounts($query, ?string $startDate, ?string $endDate, string $grouping): array
     {
         $period = IndicatorPeriodData::fromInput($startDate, $endDate, $grouping);
@@ -445,13 +500,24 @@ class EloquentTaskRepository implements TaskRepository
         $end = $period->end;
         $grouping = $period->grouping;
 
-        $counts = (clone $query)
-            ->whereNotNull('start_date')
-            ->whereDate('start_date', '>=', $start)
-            ->whereDate('start_date', '<=', $end)
-            ->pluck('start_date')
-            ->map(fn ($date): string => $this->periodKey(Carbon::parse($date), $grouping))
-            ->countBy();
+        $dailyCounts = (clone $query)->toBase()
+            ->whereBetween('start_date', [$start->toDateString(), $end->toDateString()])
+            ->selectRaw(
+                'start_date, COUNT(*) AS total, '
+                .'SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS in_progress, '
+                .'SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS completed',
+                [TaskStatus::InProgress->value, TaskStatus::Completed->value],
+            )
+            ->groupBy('start_date')
+            ->get();
+
+        $counts = [];
+        foreach ($dailyCounts as $day) {
+            $key = $this->periodKey(Carbon::parse($day->start_date), $grouping);
+            $counts[$key]['total'] = ($counts[$key]['total'] ?? 0) + (int) $day->total;
+            $counts[$key]['in_progress'] = ($counts[$key]['in_progress'] ?? 0) + (int) $day->in_progress;
+            $counts[$key]['completed'] = ($counts[$key]['completed'] ?? 0) + (int) $day->completed;
+        }
 
         $cursor = match ($grouping) {
             'daily' => $start->startOfDay(),
@@ -463,14 +529,18 @@ class EloquentTaskRepository implements TaskRepository
 
         while ($cursor->isBefore($end) || $cursor->isSameDay($end)) {
             $key = $this->periodKey($cursor, $grouping);
+            $total = $counts[$key]['total'] ?? 0;
             $periods[] = [
                 'label' => match ($grouping) {
                     'daily' => $cursor->format('d/m'),
                     'weekly' => 'Sem. '.$cursor->isoWeek,
-                    'monthly' => $cursor->translatedFormat('M/y'),
+                    'monthly' => $cursor->locale('pt_BR')->translatedFormat('M/y'),
                     default => $cursor->format('Y'),
                 },
-                'value' => (int) ($counts[$key] ?? 0),
+                'date' => $cursor->toDateString(),
+                'value' => $total,
+                'in_progress' => $counts[$key]['in_progress'] ?? 0,
+                'completion_percentage' => $total > 0 ? round(100 * $counts[$key]['completed'] / $total, 1) : null,
             ];
 
             $cursor = match ($grouping) {

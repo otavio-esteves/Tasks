@@ -8,7 +8,11 @@ use App\Models\TaskAttachment;
 
 interface TaskAttachmentRepository
 {
-    public function create(Task $task, int $userId, CreateTaskAttachmentData $data): TaskAttachment;
+    /**
+     * @param  list<CreateTaskAttachmentData>  $uploads
+     * @return list<TaskAttachment>
+     */
+    public function createBatch(Task $task, int $userId, array $uploads): array;
 
     public function findForTask(int $taskId, int $attachmentId): ?TaskAttachment;
 

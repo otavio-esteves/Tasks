@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Forms;
 
+use App\Application\Tasks\Data\ChecklistItemData;
 use App\Application\Tasks\Data\UpdateTaskData;
 use App\Models\Task;
 use Livewire\Attributes\Validate;
@@ -20,10 +21,15 @@ class TaskForm extends Form
     #[Validate('required|integer|exists:categories,id,deleted_at,NULL')]
     public string|int $categoryId = '';
 
-    #[Validate('nullable|date_format:Y-m-d')]
+    #[Validate('nullable|date_format:Y-m-d', message: [
+        'startDate.date_format' => 'Informe uma data inicial válida no formato dd/mm/aaaa.',
+    ])]
     public string $startDate = '';
 
-    #[Validate('nullable|date_format:Y-m-d|after_or_equal:startDate')]
+    #[Validate('nullable|date_format:Y-m-d|after_or_equal:startDate', message: [
+        'dueDate.date_format' => 'Informe uma data final válida no formato dd/mm/aaaa.',
+        'dueDate.after_or_equal' => 'A data final deve ser igual ou posterior à data inicial.',
+    ])]
     public string $dueDate = '';
 
     #[Validate('boolean')]
@@ -51,14 +57,12 @@ class TaskForm extends Form
     ])]
     public array $checklistItems = [];
 
-    public array $originalChecklistItems = [];
-
     public array $historyItems = [];
 
     /** @var list<array{id:int,name:string,mimeType:string,size:int}> */
     public array $attachments = [];
 
-    public function setTask(Task $task): void
+    public function setTask(Task $task, bool $includePrivateDetails = true): void
     {
         $data = UpdateTaskData::fromTask($task)->toFormState();
 
@@ -73,15 +77,13 @@ class TaskForm extends Form
         $this->observation = $data['observation'];
         $this->currentStatus = $task->status->value;
         $this->checklistItems = $data['checklistItems'];
-        $this->historyItems = $data['historyItems'];
-        $this->attachments = $task->attachments->map(fn ($attachment): array => [
+        $this->historyItems = $includePrivateDetails ? $data['historyItems'] : [];
+        $this->attachments = $includePrivateDetails ? $task->attachments->map(fn ($attachment): array => [
             'id' => $attachment->id,
             'name' => $attachment->original_name,
             'mimeType' => $attachment->mime_type,
             'size' => $attachment->size,
-        ])->all();
-
-        $this->originalChecklistItems = $this->normalizeChecklistItems($this->checklistItems);
+        ])->all() : [];
     }
 
     public function addChecklistItem(): void
@@ -110,6 +112,26 @@ class TaskForm extends Form
         $this->checklistItems = array_values($this->checklistItems);
     }
 
+    /** @param list<string> $labels */
+    public function applyDefaultChecklist(array $labels): void
+    {
+        $customItems = array_filter($this->checklistItems, fn (array $item): bool => ! ($item['is_default'] ?? false));
+
+        $this->checklistItems = [];
+
+        foreach ($labels as $index => $label) {
+            $this->checklistItems[] = [
+                ...(new ChecklistItemData($label, false, $index))->toFormState(),
+                'is_default' => true,
+            ];
+        }
+
+        foreach ($customItems as $item) {
+            $item['sort_order'] = count($this->checklistItems);
+            $this->checklistItems[] = $item;
+        }
+    }
+
     public function formState(): array
     {
         return [
@@ -123,41 +145,6 @@ class TaskForm extends Form
             'observation' => $this->observation,
             'checklist_items' => $this->checklistItems,
         ];
-    }
-
-    public function shouldPersistChecklistOnClose(): bool
-    {
-        if (! $this->taskId) {
-            return false;
-        }
-
-        return $this->normalizeChecklistItems($this->checklistItems) !== $this->originalChecklistItems;
-    }
-
-    /**
-     * @param  array<int, array{id?:int|string|null,label?:string|null,is_completed?:bool,sort_order?:int}>  $items
-     * @return list<array{id:int|null,label:string,is_completed:bool,sort_order:int}>
-     */
-    public function normalizeChecklistItems(array $items): array
-    {
-        $normalized = [];
-
-        foreach (array_values($items) as $index => $item) {
-            $label = trim((string) ($item['label'] ?? ''));
-
-            if ($label === '') {
-                continue;
-            }
-
-            $normalized[] = [
-                'id' => isset($item['id']) ? (int) $item['id'] : null,
-                'label' => $label,
-                'is_completed' => (bool) ($item['is_completed'] ?? false),
-                'sort_order' => isset($item['sort_order']) ? (int) $item['sort_order'] : $index,
-            ];
-        }
-
-        return $normalized;
     }
 
     private function nextChecklistSortOrder(): int

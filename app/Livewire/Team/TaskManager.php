@@ -2,10 +2,12 @@
 
 namespace App\Livewire\Team;
 
+use App\Application\Announcements\Queries\CountNotifications;
 use App\Application\Categories\Data\CreateCategoryData;
 use App\Application\Categories\SaveCategory;
 use App\Application\Tasks\ChangeTaskStatus;
 use App\Application\Tasks\CreateTask;
+use App\Application\Tasks\Data\ChecklistChangeData;
 use App\Application\Tasks\Data\CreateTaskAttachmentData;
 use App\Application\Tasks\Data\CreateTaskData;
 use App\Application\Tasks\Data\IndicatorPeriodData;
@@ -16,14 +18,16 @@ use App\Application\Tasks\DeleteTaskAttachment;
 use App\Application\Tasks\GetTask;
 use App\Application\Tasks\Queries\ListMyTasks;
 use App\Application\Tasks\Queries\ListTasks;
-use App\Application\Tasks\StoreTaskAttachment;
+use App\Application\Tasks\StoreTaskAttachments;
 use App\Application\Tasks\UpdateTask;
+use App\Application\Tasks\UpdateTaskChecklist;
 use App\Application\Tasks\Validators\EnsureAssigneesBelongToTeam;
 use App\Application\Teams\Queries\ListTeamOptions;
 use App\Application\Users\Queries\ListTeamUsers;
 use App\Domain\Categories\Exceptions\CategorySlugAlreadyExists;
 use App\Domain\Tasks\Exceptions\InvalidTaskAssignees;
 use App\Domain\Tasks\Exceptions\InvalidTaskCategory;
+use App\Domain\Tasks\Exceptions\InvalidTaskDateRange;
 use App\Domain\Tasks\Exceptions\InvalidTaskStatusTransition;
 use App\Domain\Tasks\Exceptions\TaskNotFound;
 use App\Domain\Tasks\TaskStatus;
@@ -34,12 +38,14 @@ use App\Models\Category;
 use App\Models\Task;
 use App\Models\Team;
 use App\Models\User;
-use Carbon\Carbon;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use InvalidArgumentException;
+use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
@@ -54,6 +60,9 @@ class TaskManager extends Component
 
     public Team $team;
 
+    #[Locked]
+    public string $activePanel = 'tasks';
+
     public TaskForm $form;
 
     public string $search = '';
@@ -63,6 +72,10 @@ class TaskManager extends Component
     public string $filterAssigneeId = '';
 
     public string $filterStatus = '';
+
+    /** @var list<string> */
+    #[Locked]
+    public array $filterStatuses = [];
 
     /** @var list<string> */
     public array $myWorkStatuses = [];
@@ -105,6 +118,8 @@ class TaskManager extends Component
         $this->team = $team;
         $this->indicatorStartDate = now()->startOfYear()->format('Y-m-d');
         $this->indicatorEndDate = now()->endOfYear()->format('Y-m-d');
+        $view = request()->query('view');
+        $this->selectPanel(is_string($view) ? $view : 'tasks');
     }
 
     public function updatingSearch(): void
@@ -124,8 +139,26 @@ class TaskManager extends Component
         $this->resetPage();
     }
 
-    public function updatingFilterStatus(): void
+    public function updatingFilterStatus(string $status): void
     {
+        $this->filterStatuses = TaskStatus::tryFrom($status) === null ? [] : [$status];
+        $this->quickFilter = '';
+        $this->resetPage();
+    }
+
+    public function toggleFilterStatus(string $status): void
+    {
+        if (TaskStatus::tryFrom($status) === null) {
+            return;
+        }
+
+        if (in_array($status, $this->filterStatuses, true)) {
+            $this->filterStatuses = array_values(array_diff($this->filterStatuses, [$status]));
+        } else {
+            $this->filterStatuses[] = $status;
+        }
+
+        $this->filterStatus = count($this->filterStatuses) === 1 ? $this->filterStatuses[0] : '';
         $this->quickFilter = '';
         $this->resetPage();
     }
@@ -164,6 +197,19 @@ class TaskManager extends Component
         }
     }
 
+    public function updatingFormCategoryId(string|int $categoryId): void
+    {
+        if ($this->form->taskId || (string) $this->form->categoryId === (string) $categoryId) {
+            return;
+        }
+
+        $this->authorize('create', [Task::class, $this->team]);
+
+        /** @var Category|null $category */
+        $category = $this->team->categories->find((int) $categoryId);
+        $this->form->applyDefaultChecklist($category->default_checklist ?? []);
+    }
+
     public function createNewCategory(SaveCategory $saveCategory): void
     {
         $this->authorize('create', Category::class);
@@ -183,6 +229,7 @@ class TaskManager extends Component
             $category = $saveCategory->handle(null, $data);
 
             $this->team->load('categories');
+            $this->updatingFormCategoryId($category->id);
             $this->form->categoryId = $category->id;
             $this->newCategoryName = '';
         } catch (CategorySlugAlreadyExists $e) {
@@ -193,50 +240,63 @@ class TaskManager extends Component
         }
     }
 
-    public function addChecklistItem(?GetTask $getTask = null, ?UpdateTask $updateTask = null): void
+    public function addChecklistItem(): bool
     {
-        $this->form->addChecklistItem();
+        $this->authorize('editAny', [Task::class, $this->team]);
 
-        if ($this->form->taskId) {
-            $this->persistChecklistChanges(
-                $getTask ?? app(GetTask::class),
-                $updateTask ?? app(UpdateTask::class)
-            );
-        }
-    }
-
-    public function removeChecklistItem(int $index, ?GetTask $getTask = null, ?UpdateTask $updateTask = null): void
-    {
-        $this->form->removeChecklistItem($index);
-
-        if ($this->form->taskId) {
-            $this->persistChecklistChanges(
-                $getTask ?? app(GetTask::class),
-                $updateTask ?? app(UpdateTask::class)
-            );
-        }
-    }
-
-    public function closeModal(?GetTask $getTask = null, ?UpdateTask $updateTask = null): void
-    {
-        $getTask = $getTask ?? app(GetTask::class);
-        $updateTask = $updateTask ?? app(UpdateTask::class);
-
-        if (trim((string) $this->form->newChecklistItem) !== '') {
+        if (! $this->form->taskId) {
             $this->form->addChecklistItem();
+
+            return true;
         }
 
+        $this->form->validateOnly('newChecklistItem');
+        $label = trim($this->form->newChecklistItem);
+        if ($label !== '') {
+            $this->persistChecklistChange(ChecklistChangeData::add($label));
+            $this->form->newChecklistItem = '';
+        }
+
+        return true;
+    }
+
+    public function removeChecklistItem(int $index, ?int $itemId = null): bool
+    {
+        $this->authorize('editAny', [Task::class, $this->team]);
+
+        if (! $this->form->taskId) {
+            $this->form->removeChecklistItem($index);
+
+            return true;
+        }
+
+        $itemId ??= $this->form->checklistItems[$index]['id'] ?? null;
+        if ($itemId === null) {
+            return false;
+        }
+
+        $this->persistChecklistChange(ChecklistChangeData::remove($itemId));
+
+        return true;
+    }
+
+    public function closeModal(): true|string
+    {
         try {
-            if ($this->form->shouldPersistChecklistOnClose()) {
-                $this->persistChecklistChanges($getTask, $updateTask);
+            if ($this->form->taskId && trim($this->form->newChecklistItem) !== '') {
+                $this->addChecklistItem();
             }
 
             $this->resetForm();
             $this->dispatch('task-modal-closed');
-        } catch (InvalidTaskAssignees|InvalidTaskCategory|TaskNotFound $e) {
-            $this->flashException($e, 'error');
+
+            return true;
+        } catch (TaskNotFound $e) {
+            return $e->getMessage();
         } catch (Throwable $e) {
-            $this->flashUnexpected($e, 'Não foi possível salvar a checklist agora. Tente novamente.', 'error');
+            report($e);
+
+            return 'Não foi possível salvar a checklist agora. Tente novamente.';
         }
     }
 
@@ -247,11 +307,11 @@ class TaskManager extends Component
         $this->redirect('/', navigate: true);
     }
 
-    public function administratorLogin(Logout $logout): void
+    public function openLogin(Logout $logout): void
     {
         $logout();
 
-        $this->redirect(route('login', ['admin' => 1]), navigate: true);
+        $this->redirectRoute('login', navigate: true);
     }
 
     public function selectSystemTab(string $tab): void
@@ -278,6 +338,8 @@ class TaskManager extends Component
 
     public function toggleAssignee(int $userId, EnsureAssigneesBelongToTeam $ensureAssigneesBelongToTeam): void
     {
+        $this->authorize('editAny', [Task::class, $this->team]);
+
         try {
             $ensureAssigneesBelongToTeam->handle($this->team->id, [$userId]);
         } catch (InvalidTaskAssignees) {
@@ -302,6 +364,8 @@ class TaskManager extends Component
         ?GetTask $getTask = null,
         ?ChangeTaskStatus $changeTaskStatus = null
     ): void {
+        $this->authorize('editAny', [Task::class, $this->team]);
+
         $getTask = $getTask ?? app(GetTask::class);
         $changeTaskStatus = $changeTaskStatus ?? app(ChangeTaskStatus::class);
 
@@ -334,6 +398,8 @@ class TaskManager extends Component
         ?GetTask $getTask = null,
         ?ChangeTaskStatus $changeTaskStatus = null
     ): void {
+        $this->authorize('editAny', [Task::class, $this->team]);
+
         $getTask = $getTask ?? app(GetTask::class);
         $changeTaskStatus = $changeTaskStatus ?? app(ChangeTaskStatus::class);
 
@@ -356,6 +422,8 @@ class TaskManager extends Component
         ?GetTask $getTask = null,
         ?ChangeTaskStatus $changeTaskStatus = null
     ): void {
+        $this->authorize('editAny', [Task::class, $this->team]);
+
         $getTask = $getTask ?? app(GetTask::class);
         $changeTaskStatus = $changeTaskStatus ?? app(ChangeTaskStatus::class);
 
@@ -390,6 +458,8 @@ class TaskManager extends Component
 
     public function startInlineEdit(int $id, string $field, ?GetTask $getTask = null): void
     {
+        $this->authorize('editAny', [Task::class, $this->team]);
+
         if (! in_array($field, self::INLINE_EDITABLE_FIELDS, true)) {
             return;
         }
@@ -420,6 +490,8 @@ class TaskManager extends Component
 
     public function saveInlineEdit(?GetTask $getTask = null, ?UpdateTask $updateTask = null): void
     {
+        $this->authorize('editAny', [Task::class, $this->team]);
+
         if ($this->inlineEditingTaskId === null || ! in_array($this->inlineEditingField, self::INLINE_EDITABLE_FIELDS, true)) {
             return;
         }
@@ -427,6 +499,7 @@ class TaskManager extends Component
         $validated = Validator::make(
             ['inlineEditValue' => $this->inlineEditValue],
             ['inlineEditValue' => $this->inlineValidationRules()],
+            ['inlineEditValue.date_format' => 'Informe uma data final válida no formato dd/mm/aaaa.'],
         )->validate();
 
         $getTask = $getTask ?? app(GetTask::class);
@@ -437,10 +510,12 @@ class TaskManager extends Component
             $this->authorize('update', $task);
 
             $data = $this->taskDataWithOverride($task, $this->inlineEditingField, $validated['inlineEditValue'] ?? null);
-            $updateTask->handle($this->team->id, auth()->id(), $task->id, $data);
+            $updateTask->handle($this->team->id, auth()->id(), $task->id, $data, writeChecklist: false);
 
             $this->cancelInlineEdit();
             $this->dispatch('task-inline-updated');
+        } catch (InvalidTaskDateRange $e) {
+            $this->addError('inlineEditValue', $e->getMessage());
         } catch (InvalidTaskAssignees|InvalidTaskCategory|TaskNotFound $e) {
             $this->flashException($e, 'error');
         } catch (Throwable $e) {
@@ -463,6 +538,8 @@ class TaskManager extends Component
         ?GetTask $getTask = null,
         ?UpdateTask $updateTask = null
     ): void {
+        $this->authorize('editAny', [Task::class, $this->team]);
+
         $getTask = $getTask ?? app(GetTask::class);
         $updateTask = $updateTask ?? app(UpdateTask::class);
 
@@ -471,7 +548,7 @@ class TaskManager extends Component
             $this->authorize('update', $task);
 
             $data = $this->taskDataWithOverride($task, 'is_urgent', ! $task->is_urgent);
-            $updateTask->handle($this->team->id, auth()->id(), $task->id, $data);
+            $updateTask->handle($this->team->id, auth()->id(), $task->id, $data, writeChecklist: false);
 
             $this->dispatch('task-inline-updated');
         } catch (InvalidTaskCategory|TaskNotFound $e) {
@@ -492,6 +569,8 @@ class TaskManager extends Component
         ?CreateTask $createTask = null,
         ?UpdateTask $updateTask = null
     ): void {
+        $this->authorize('editAny', [Task::class, $this->team]);
+
         $getTask = $getTask ?? app(GetTask::class);
         $createTask = $createTask ?? app(CreateTask::class);
         $updateTask = $updateTask ?? app(UpdateTask::class);
@@ -504,9 +583,18 @@ class TaskManager extends Component
                 $this->authorize('update', $task);
 
                 $data = UpdateTaskData::fromArray($this->form->formState());
-                $updateTask->handle($this->team->id, auth()->id(), (int) $this->form->taskId, $data);
+                $draft = trim($this->form->newChecklistItem);
+                $updateTask->handle(
+                    $this->team->id,
+                    auth()->id(),
+                    $task->id,
+                    $data,
+                    writeChecklist: false,
+                    checklistChange: $draft === '' ? null : ChecklistChangeData::add($draft),
+                );
             } else {
                 $this->authorize('create', [Task::class, $this->team]);
+                $this->form->addChecklistItem();
 
                 $data = CreateTaskData::fromArray($this->form->formState());
                 $createTask->handle($this->team->id, auth()->id(), $data);
@@ -514,6 +602,8 @@ class TaskManager extends Component
 
             $this->resetForm();
             $this->dispatch('task-saved');
+        } catch (InvalidTaskDateRange $e) {
+            $this->addError('form.dueDate', $e->getMessage());
         } catch (InvalidTaskAssignees|InvalidTaskCategory|TaskNotFound $e) {
             $this->flashException($e, 'error');
         } catch (Throwable $e) {
@@ -527,9 +617,9 @@ class TaskManager extends Component
 
         try {
             $task = $getTask->handle($this->team->id, $id);
-            $this->authorize('update', $task);
+            $this->authorize('view', $task);
 
-            $this->form->setTask($task);
+            $this->form->setTask($task, includePrivateDetails: ! session()->get('public_access_authenticated'));
             $this->dispatch('open-task-modal', mode: 'edit', view: $view);
         } catch (TaskNotFound $e) {
             $this->flashException($e, 'error');
@@ -540,6 +630,8 @@ class TaskManager extends Component
 
     public function delete(int $id, ?GetTask $getTask = null, ?DeleteTask $deleteTask = null): void
     {
+        $this->authorize('editAny', [Task::class, $this->team]);
+
         $getTask = $getTask ?? app(GetTask::class);
         $deleteTask = $deleteTask ?? app(DeleteTask::class);
 
@@ -549,7 +641,13 @@ class TaskManager extends Component
 
             $deleteTask->handle($this->team->id, $id);
 
+            if ($this->form->taskId === $id) {
+                $this->resetForm();
+                $this->dispatch('task-modal-closed');
+            }
+
             session()->flash('success', 'Tarefa removida com sucesso!');
+            $this->dispatch('task-deleted');
         } catch (TaskNotFound $e) {
             $this->flashException($e, 'error');
         } catch (Throwable $e) {
@@ -563,8 +661,10 @@ class TaskManager extends Component
         $this->reset('pendingAttachments');
     }
 
-    public function uploadAttachments(StoreTaskAttachment $storeTaskAttachment): void
+    public function uploadAttachments(StoreTaskAttachments $storeTaskAttachments): void
     {
+        $this->authorize('editAny', [Task::class, $this->team]);
+
         if (! $this->form->taskId) {
             return;
         }
@@ -578,31 +678,17 @@ class TaskManager extends Component
             $task = app(GetTask::class)->handle($this->team->id, (int) $this->form->taskId);
             $this->authorize('update', $task);
 
-            foreach ($this->pendingAttachments as $uploadedFile) {
-                $path = $uploadedFile->store("task-attachments/{$task->id}", 'local');
+            $uploads = array_map(
+                static fn (TemporaryUploadedFile $file): CreateTaskAttachmentData => new CreateTaskAttachmentData(
+                    sourcePath: $file->getRealPath(),
+                    originalName: Str::limit($file->getClientOriginalName(), 240, ''),
+                    mimeType: $file->getMimeType() ?: 'application/octet-stream',
+                    size: (int) $file->getSize(),
+                ),
+                $this->pendingAttachments,
+            );
 
-                if (! is_string($path)) {
-                    throw new \RuntimeException('Não foi possível armazenar o arquivo.');
-                }
-
-                try {
-                    $attachment = $storeTaskAttachment->handle(
-                        $this->team->id,
-                        auth()->id(),
-                        $task->id,
-                        new CreateTaskAttachmentData(
-                            path: $path,
-                            originalName: $uploadedFile->getClientOriginalName(),
-                            mimeType: $uploadedFile->getMimeType() ?: 'application/octet-stream',
-                            size: (int) $uploadedFile->getSize(),
-                        ),
-                    );
-                } catch (Throwable $e) {
-                    Storage::disk('local')->delete($path);
-
-                    throw $e;
-                }
-
+            foreach ($storeTaskAttachments->handle($this->team->id, auth()->id(), $task->id, $uploads) as $attachment) {
                 $this->form->attachments[] = [
                     'id' => $attachment->id,
                     'name' => $attachment->original_name,
@@ -621,6 +707,8 @@ class TaskManager extends Component
 
     public function removeAttachment(int $attachmentId, DeleteTaskAttachment $deleteTaskAttachment): void
     {
+        $this->authorize('editAny', [Task::class, $this->team]);
+
         if (! $this->form->taskId) {
             return;
         }
@@ -630,7 +718,6 @@ class TaskManager extends Component
             $this->authorize('update', $task);
 
             $attachment = $deleteTaskAttachment->handle($this->team->id, $task->id, $attachmentId);
-            Storage::disk('local')->delete($attachment->path);
             $this->form->attachments = array_values(array_filter(
                 $this->form->attachments,
                 fn (array $attachment): bool => $attachment['id'] !== $attachmentId,
@@ -644,22 +731,42 @@ class TaskManager extends Component
 
     public function clearFilters(): void
     {
-        $this->reset(['filterAssigneeId', 'filterCategoryId', 'filterStatus', 'filterUrgent']);
+        $this->reset(['filterAssigneeId', 'filterCategoryId', 'filterStatus', 'filterStatuses', 'filterUrgent']);
         $this->quickFilter = 'total';
         $this->resetPage();
     }
 
     public function openIndicators(): void
     {
-        $this->reset(['search', 'filterAssigneeId', 'filterCategoryId', 'filterStatus', 'filterUrgent']);
+        $this->reset(['search', 'filterAssigneeId', 'filterCategoryId', 'filterStatus', 'filterStatuses', 'filterUrgent']);
         $this->quickFilter = 'total';
+        $this->activePanel = 'indicators';
         $this->resetPage();
+    }
+
+    public function selectPanel(string $panel, bool $resetIndicators = false): void
+    {
+        $this->authorize('viewAny', [Task::class, $this->team]);
+        $panels = session()->get('public_access_authenticated')
+            ? ['tasks', 'announcements', 'documents', 'indicators']
+            : ['tasks', 'my-work', 'announcements', 'documents', 'indicators', 'reports'];
+        $this->activePanel = in_array($panel, $panels, true) ? $panel : 'tasks';
+
+        if ($this->activePanel === 'indicators' && $resetIndicators) {
+            $this->openIndicators();
+        }
+    }
+
+    #[On('notification-count-changed')]
+    public function refreshNotifications(): void
+    {
+        // Rendering recalculates the count for the current user's access.
     }
 
     public function applyQuickFilter(string $filter): void
     {
         if ($filter === 'total') {
-            $this->reset(['filterAssigneeId', 'filterCategoryId', 'filterStatus', 'filterUrgent']);
+            $this->reset(['filterAssigneeId', 'filterCategoryId', 'filterStatus', 'filterStatuses', 'filterUrgent']);
             $this->quickFilter = 'total';
         } else {
             $this->quickFilter = $this->quickFilter === $filter ? 'total' : $filter;
@@ -668,31 +775,45 @@ class TaskManager extends Component
         $this->resetPage();
     }
 
-    public function render(ListTasks $listTasks, ListMyTasks $listMyTasks, ListTeamOptions $listTeamOptions, ListTeamUsers $listTeamUsers)
-    {
+    public function render(
+        ListTasks $listTasks,
+        ListMyTasks $listMyTasks,
+        ListTeamOptions $listTeamOptions,
+        ListTeamUsers $listTeamUsers,
+        CountNotifications $countNotifications,
+    ) {
         $this->authorize('viewAny', [Task::class, $this->team]);
 
-        /** @var TaskListResult $listing */
-        $listing = $listTasks->handle($this->team->id, $this->search, $this->listFilters(), 15);
         /** @var User $currentUser */
         $currentUser = auth()->user();
+        $isPublicVisitor = (bool) session()->get('public_access_authenticated');
+        $includePeriods = $this->activePanel === 'indicators';
+        $listing = in_array($this->activePanel, ['tasks', 'indicators'], true)
+            ? $listTasks->handle($this->team->id, $this->search, $this->listFilters($includePeriods), 15, $includePeriods)
+            : new TaskListResult(new LengthAwarePaginator([], 0, 15), [
+                'total' => 0, 'urgent' => 0, 'overdue' => 0, 'in_progress' => 0, 'completed' => 0,
+            ], []);
 
         return view('livewire.team.task-manager', [
             'tasks' => $listing->tasks,
-            'myTasks' => $listMyTasks->handle($currentUser, statuses: $this->myWorkStatuses),
+            'myTasks' => $this->activePanel === 'my-work' && ! $isPublicVisitor
+                ? $listMyTasks->handle($currentUser, statuses: $this->myWorkStatuses)
+                : new LengthAwarePaginator([], 0, 15),
             'summary' => $listing->summary,
             'monthlyTasks' => $listing->monthlyTasks,
             'categories' => $this->team->categories,
             'statusOptions' => TaskStatus::cases(),
-            'teams' => $listTeamOptions->handle(),
+            'teams' => $isPublicVisitor ? collect([$this->team]) : $listTeamOptions->handle(),
             'users' => $listTeamUsers->handle($this->team->id),
+            'isPublicVisitor' => $isPublicVisitor,
+            'notificationCount' => $countNotifications->handle($currentUser, $isPublicVisitor),
         ])->layout('layouts.app');
     }
 
     /**
-     * @return array{category_id?:int,assignee_id?:int,status?:string,urgent?:bool,quick_filter?:string,indicator_start_date:string,indicator_end_date:string,indicator_grouping:string}
+     * @return array{category_id?:int,assignee_id?:int,statuses?:list<string>,urgent?:bool,quick_filter?:string,indicator_start_date?:string,indicator_end_date?:string,indicator_grouping?:string}
      */
-    private function listFilters(): array
+    private function listFilters(bool $includePeriods): array
     {
         $filters = [];
 
@@ -704,8 +825,8 @@ class TaskManager extends Component
             $filters['assignee_id'] = (int) $this->filterAssigneeId;
         }
 
-        if ($this->filterStatus !== '') {
-            $filters['status'] = (string) $this->filterStatus;
+        if ($this->filterStatuses !== []) {
+            $filters['statuses'] = $this->filterStatuses;
         }
 
         if ($this->filterUrgent !== '') {
@@ -714,6 +835,10 @@ class TaskManager extends Component
 
         if (! in_array($this->quickFilter, ['', 'total'], true)) {
             $filters['quick_filter'] = (string) $this->quickFilter;
+        }
+
+        if (! $includePeriods) {
+            return $filters;
         }
 
         try {
@@ -732,46 +857,36 @@ class TaskManager extends Component
         return $filters;
     }
 
-    public function toggleChecklistItem(int $index, ?GetTask $getTask = null, ?UpdateTask $updateTask = null): void
+    public function toggleChecklistItem(int $index, ?int $itemId = null, ?bool $completed = null): bool
     {
-        $this->form->checklistItems[$index]['is_completed'] = ! ($this->form->checklistItems[$index]['is_completed'] ?? false);
+        $this->authorize('editAny', [Task::class, $this->team]);
 
+        $item = $this->form->checklistItems[$index] ?? null;
         if ($this->form->taskId) {
-            $this->persistChecklistChanges(
-                $getTask ?? app(GetTask::class),
-                $updateTask ?? app(UpdateTask::class)
-            );
+            $itemId ??= $item['id'] ?? null;
+            if ($itemId === null) {
+                return false;
+            }
+
+            $this->persistChecklistChange(ChecklistChangeData::complete($itemId, $completed ?? ! ($item['is_completed'] ?? false)));
+        } elseif ($item !== null) {
+            $this->form->checklistItems[$index]['is_completed'] = ! ($item['is_completed'] ?? false);
+        } else {
+            return false;
         }
+
+        return true;
     }
 
-    private function persistChecklistChanges(GetTask $getTask, UpdateTask $updateTask): void
+    private function persistChecklistChange(ChecklistChangeData $change): void
     {
-        $task = $getTask->handle($this->team->id, (int) $this->form->taskId);
+        $task = app(GetTask::class)->handle($this->team->id, (int) $this->form->taskId);
         $this->authorize('update', $task);
 
-        /** @var Carbon|null $startDate */
-        $startDate = $task->start_date;
-        /** @var Carbon|null $dueDate */
-        $dueDate = $task->due_date;
-
-        $data = UpdateTaskData::fromArray([
-            'title' => $task->title,
-            'location' => $task->location ?? '',
-            'category_id' => $task->category_id,
-            'start_date' => $startDate?->format('Y-m-d') ?? '',
-            'due_date' => $dueDate?->format('Y-m-d') ?? '',
-            'is_urgent' => (bool) $task->is_urgent,
-            'observation' => $task->observation ?? '',
-            'checklist_items' => $this->form->checklistItems,
-            'assignee_ids' => $task->assignees->pluck('id')->all(),
-        ]);
-
-        $updated = $updateTask->handle($this->team->id, auth()->id(), (int) $this->form->taskId, $data);
-
-        $toState = UpdateTaskData::fromTask($updated)->toFormState();
-        $this->form->checklistItems = $toState['checklistItems'];
-        $this->form->historyItems = $toState['historyItems'];
-        $this->form->originalChecklistItems = $this->form->normalizeChecklistItems($this->form->checklistItems);
+        $updated = app(UpdateTaskChecklist::class)->handle($task, auth()->id(), $change);
+        $state = UpdateTaskData::fromTask($updated)->toFormState();
+        $this->form->checklistItems = $state['checklistItems'];
+        $this->form->historyItems = $state['historyItems'];
     }
 
     /**
@@ -797,7 +912,6 @@ class TaskManager extends Component
         $current = UpdateTaskData::fromTask($task);
         $state = [
             ...$current->toPersistenceArray(),
-            'checklist_items' => $current->checklistItemsForMutation(),
             'assignee_ids' => $current->assigneeIds,
         ];
         $state[$field] = $value;

@@ -8,7 +8,7 @@ final readonly class TaskListResult
 {
     /**
      * @param  array{total:int, urgent:int, overdue:int, in_progress:int, completed:int}  $summary
-     * @param  list<array{label:string,value:int}>  $monthlyTasks
+     * @param  list<array{label:string,date:string,value:int,in_progress:int,completion_percentage:float|null}>  $monthlyTasks
      */
     public function __construct(
         public LengthAwarePaginator $tasks,
