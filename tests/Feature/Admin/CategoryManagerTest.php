@@ -3,6 +3,7 @@
 namespace Tests\Feature\Admin;
 
 use App\Livewire\Admin\CategoryManager;
+use App\Livewire\Team\TaskManager;
 use App\Models\Category;
 use App\Models\Task;
 use App\Models\Team;
@@ -64,6 +65,71 @@ class CategoryManagerTest extends TestCase
         $this->assertSoftDeleted('categories', [
             'id' => $category->id,
         ]);
+    }
+
+    public function test_admin_can_create_edit_and_clear_a_checklist_for_new_tasks(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $team = Team::factory()->create();
+        $member = User::factory()->forTeam($team)->create();
+        $panel = Livewire::actingAs($admin)->test(CategoryManager::class);
+        $panel->call('create')->assertSee('Checklist padrão')
+            ->set('form.name', 'Vistorias')->set('form.team_id', $team->id)
+            ->set('form.defaultChecklist', "  Fotografar  \r\n\r\n Conferir acesso \n  Emitir parecer ")
+            ->call('store')->assertHasNoErrors();
+
+        $category = Category::query()->where('team_id', $team->id)->sole();
+        $this->assertSame(['Fotografar', 'Conferir acesso', 'Emitir parecer'], $category->default_checklist);
+
+        $task = Task::factory()->forCategory($category)->create();
+        $task->checklistItems()->create(['label' => 'Etapa anterior', 'sort_order' => 0, 'is_completed' => true]);
+        $panel->call('edit', $category->id)
+            ->assertSet('form.defaultChecklist', "Fotografar\nConferir acesso\nEmitir parecer")
+            ->set('form.defaultChecklist', "Emitir parecer\nArquivar")
+            ->call('store')->assertHasNoErrors();
+
+        $this->assertSame(['Emitir parecer', 'Arquivar'], $category->refresh()->default_checklist);
+        $this->assertSame(['Etapa anterior'], $task->checklistItems()->pluck('label')->all());
+        Livewire::actingAs($member)->test(TaskManager::class, ['team' => $team])
+            ->set('form.categoryId', $category->id)
+            ->assertSet('form.checklistItems.0.label', 'Emitir parecer')
+            ->assertSet('form.checklistItems.1.label', 'Arquivar');
+
+        Livewire::actingAs($admin)->test(CategoryManager::class)
+            ->call('edit', $category->id)->set('form.defaultChecklist', '')->call('store')->assertHasNoErrors();
+        $this->assertSame([], $category->refresh()->default_checklist);
+        Livewire::actingAs($member)->test(TaskManager::class, ['team' => $team])
+            ->set('form.categoryId', $category->id)->assertSet('form.checklistItems', []);
+    }
+
+    public function test_checklist_limits_reject_invalid_labels_without_changing_the_category(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $category = Category::factory()->create(['default_checklist' => ['Original']]);
+        $panel = Livewire::actingAs($admin)->test(CategoryManager::class)->call('edit', $category->id);
+
+        $panel->set('form.defaultChecklist', "Válida\n".str_repeat('á', 256))->call('store')
+            ->assertHasErrors('form.defaultChecklist')->assertSee('A etapa 2');
+        $panel->set('form.defaultChecklist', str_repeat("Etapa\n", 101))->call('store')
+            ->assertHasErrors('form.defaultChecklist')->assertSee('até 100 etapas');
+
+        $this->assertSame(['Original'], $category->refresh()->default_checklist);
+    }
+
+    public function test_custom_checklist_overrides_the_builtin_template_only_for_the_selected_team(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $team = Team::factory()->create();
+        $other = Category::factory()->create(['slug' => 'inexigibilidade', 'default_checklist' => ['Outro modelo']]);
+
+        Livewire::actingAs($admin)->test(CategoryManager::class)->call('create')
+            ->set('form.name', 'Inexigibilidade')->set('form.team_id', $team->id)
+            ->set('form.defaultChecklist', 'Modelo local')->call('store')->assertHasNoErrors();
+
+        $this->assertSame(['Modelo local'], $team->categories()->sole()->default_checklist);
+        $this->assertSame(['Outro modelo'], $other->refresh()->default_checklist);
+        $member = User::factory()->forTeam($team)->create();
+        Livewire::actingAs($member)->test(CategoryManager::class)->assertForbidden();
     }
 
     public function test_category_without_tasks_can_be_deleted(): void

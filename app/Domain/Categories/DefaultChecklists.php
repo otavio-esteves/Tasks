@@ -2,8 +2,14 @@
 
 namespace App\Domain\Categories;
 
+use App\Domain\Categories\Exceptions\InvalidCategoryChecklist;
+
 final class DefaultChecklists
 {
+    public const MAX_ITEMS = 100;
+
+    public const MAX_LABEL_LENGTH = 255;
+
     public const BY_SLUG = [
         'inexigibilidade' => [
             'DFD',
@@ -107,4 +113,27 @@ final class DefaultChecklists
             'Despacho de encaminhamento ao Controle Interno',
         ],
     ];
+
+    /** @return list<string> */
+    public static function fromText(string $text): array
+    {
+        $lines = preg_split('/\R/u', $text) ?: [];
+
+        return array_values(array_filter(array_map('trim', $lines), fn (string $label) => $label !== ''));
+    }
+
+    /** @param list<string> $labels */
+    public static function validate(array $labels): void
+    {
+        if (count($labels) > self::MAX_ITEMS) {
+            throw new InvalidCategoryChecklist('O checklist pode ter até 100 etapas.');
+        }
+
+        foreach ($labels as $index => $label) {
+            if (trim($label) === '' || mb_strlen($label) > self::MAX_LABEL_LENGTH) {
+                $position = $index + 1;
+                throw new InvalidCategoryChecklist("A etapa {$position} deve ter entre 1 e 255 caracteres.");
+            }
+        }
+    }
 }

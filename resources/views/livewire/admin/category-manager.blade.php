@@ -158,9 +158,23 @@
 
                         <div class="space-y-1.5">
                             <label for="category-description" class="text-xs font-medium text-foreground">Descrição <span class="font-normal text-muted-foreground">(opcional)</span></label>
-                            <textarea id="category-description" wire:model="form.description" rows="4"
+                            <textarea id="category-description" wire:model="form.description" rows="2"
                                 class="w-full resize-none rounded-md border border-input bg-muted/50 px-3 py-2 text-sm shadow-sm outline-none placeholder:text-muted-foreground focus:border-ring focus:bg-background focus:ring-1 focus:ring-ring"></textarea>
                             @error('form.description') <p class="text-xs text-destructive">{{ $message }}</p> @enderror
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <label for="category-checklist" class="text-xs font-medium text-foreground">Checklist padrão <span class="font-normal text-muted-foreground">(opcional)</span></label>
+                            <textarea id="category-checklist" wire:model="form.defaultChecklist" rows="5"
+                                aria-describedby="category-checklist-help" aria-invalid="{{ $errors->has('form.defaultChecklist') ? 'true' : 'false' }}"
+                                class="w-full resize-y rounded-md border border-input bg-muted/50 px-3 py-2 text-sm shadow-sm outline-none focus:border-ring focus:bg-background focus:ring-1 focus:ring-ring"></textarea>
+                            <p id="category-checklist-help" class="text-xs text-muted-foreground">
+                                Uma etapa por linha. Até 100 etapas de 255 caracteres. As alterações valem para novas tarefas.
+                                @if ($form->selected_id && $form->originalChecklist !== '')
+                                    Para remover o modelo, apague todas as linhas e salve.
+                                @endif
+                            </p>
+                            @error('form.defaultChecklist') <p role="alert" class="text-xs text-destructive">{{ $message }}</p> @enderror
                         </div>
                     </div>
 

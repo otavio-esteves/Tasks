@@ -7,14 +7,16 @@ namespace App\Application\Categories\Data;
  */
 abstract readonly class CategoryMutationData
 {
+    /** @param list<string>|null $defaultChecklist */
     public function __construct(
         public string $name,
         public int $teamId,
         public ?string $description,
+        public ?array $defaultChecklist = null,
     ) {}
 
     /**
-     * @param  array{name:string,team_id:int|string,description?:string|null}  $data
+     * @param  array{name:string,team_id:int|string,description?:string|null,default_checklist?:list<string>|null}  $data
      */
     public static function fromArray(array $data): static
     {
@@ -22,6 +24,7 @@ abstract readonly class CategoryMutationData
             name: trim($data['name']),
             teamId: (int) $data['team_id'],
             description: self::normalizeNullableString($data['description'] ?? null),
+            defaultChecklist: $data['default_checklist'] ?? null,
         );
     }
 

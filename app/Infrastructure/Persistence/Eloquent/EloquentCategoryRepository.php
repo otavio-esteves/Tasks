@@ -49,7 +49,9 @@ class EloquentCategoryRepository implements CategoryRepository
     public function save(?Category $category, CategoryMutationData $data, string $slug): Category
     {
         $category ??= new Category;
-        if ($category->default_checklist === null && (! $category->exists || $category->slug !== $slug)) {
+        if ($data->defaultChecklist !== null) {
+            $category->default_checklist = $data->defaultChecklist;
+        } elseif ($category->default_checklist === null && (! $category->exists || $category->slug !== $slug)) {
             $category->default_checklist = DefaultChecklists::BY_SLUG[$slug] ?? null;
         }
 

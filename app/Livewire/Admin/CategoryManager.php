@@ -10,6 +10,7 @@ use App\Application\Teams\Queries\ListTeamOptions;
 use App\Domain\Categories\Exceptions\CategoryHasActiveTasks;
 use App\Domain\Categories\Exceptions\CategoryNotFound;
 use App\Domain\Categories\Exceptions\CategorySlugAlreadyExists;
+use App\Domain\Categories\Exceptions\InvalidCategoryChecklist;
 use App\Livewire\Concerns\InteractsWithFriendlyExceptions;
 use App\Livewire\Forms\CategoryForm;
 use App\Models\Category;
@@ -80,6 +81,8 @@ class CategoryManager extends Component
             $this->form->reset();
         } catch (ValidationException $e) {
             throw $e;
+        } catch (InvalidCategoryChecklist $e) {
+            $this->addError('form.defaultChecklist', $e->getMessage());
         } catch (CategoryHasActiveTasks $e) {
             $this->addError('form.team_id', $e->getMessage());
         } catch (CategorySlugAlreadyExists $e) {
