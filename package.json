@@ -16,6 +16,7 @@
         "vite": "^7.0.7"
     },
     "dependencies": {
-        "@phosphor-icons/web": "2.1.2"
+        "@phosphor-icons/web": "2.1.2",
+        "chart.js": "^4.6.3"
     }
 }
