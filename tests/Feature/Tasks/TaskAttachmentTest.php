@@ -70,6 +70,23 @@ class TaskAttachmentTest extends TestCase
         Storage::disk('local')->assertDirectoryEmpty('task-attachments');
     }
 
+    public function test_attachment_batch_accepts_thirty_mib_and_rejects_a_larger_total(): void
+    {
+        Storage::fake('local');
+        $team = Team::factory()->create();
+        $user = User::factory()->forTeam($team)->create();
+        $task = Task::factory()->forTeam($team)->create();
+        $files = array_map(fn ($id) => UploadedFile::fake()->create("arquivo-{$id}.pdf", 10240, 'application/pdf'), range(1, 3));
+
+        $panel = Livewire::actingAs($user)->test(TaskManager::class, ['team' => $team])->call('edit', $task->id);
+        $panel->set('pendingAttachments', [...$files, UploadedFile::fake()->create('extra.pdf', 1, 'application/pdf')])
+            ->call('uploadAttachments')->assertHasErrors('pendingAttachments')->assertSee('30 MiB');
+        $this->assertDatabaseCount('task_attachments', 0);
+
+        $panel->set('pendingAttachments', $files)->call('uploadAttachments')->assertHasNoErrors();
+        $this->assertDatabaseCount('task_attachments', 3);
+    }
+
     public function test_interrupted_batch_leaves_neither_attachments_nor_files(): void
     {
         Storage::fake('local');

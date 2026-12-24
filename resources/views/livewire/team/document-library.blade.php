@@ -65,7 +65,7 @@
                     @else
                         <div class="flex flex-wrap items-center gap-3 rounded-md border border-input bg-muted/40 p-3">
                             <div class="min-w-0 flex-1 basis-52">
-                                <p id="team-document-help" class="text-xs leading-relaxed text-muted-foreground">PDF, Word, Excel, apresentações, textos e imagens. Até cinco arquivos de 10 MB por envio.</p>
+                                <p id="team-document-help" class="text-xs leading-relaxed text-muted-foreground">PDF, Word, Excel, apresentações, textos e imagens. Até cinco arquivos de 10 MiB cada, com limite de 30 MiB por envio.</p>
                             </div>
                             <input id="team-document-files" x-ref="files" type="file" wire:model="pendingFiles" multiple hidden
                                 accept="{{ '.'.implode(',.', \App\Rules\DocumentFileType::EXTENSIONS) }}"
@@ -73,18 +73,14 @@
                                     const files = Array.from($el.files);
                                     const encoder = new TextEncoder();
                                     const extensions = @js(\App\Rules\DocumentFileType::EXTENSIONS);
-                                    selectionError = '';
+                                    selectionError = $uploadBatchError(files, @js(\App\Rules\UploadBatchSize::limits()));
 
-                                    if (files.length > @js(\App\Livewire\Team\DocumentLibrary::MAX_FILES)) {
-                                        selectionError = 'Selecione até cinco arquivos por envio.';
-                                    } else if (files.some(file => file.size > @js(\App\Livewire\Team\DocumentLibrary::MAX_FILE_SIZE_KB * 1024))) {
-                                        selectionError = 'Cada arquivo pode ter até 10 MB.';
-                                    } else if (files.some(file => {
+                                    if (!selectionError && files.some(file => {
                                         const dot = file.name.lastIndexOf('.');
                                         return dot <= 0 || !extensions.includes(file.name.slice(dot + 1).toLowerCase());
                                     })) {
                                         selectionError = 'Um dos arquivos tem uma extensão que não é aceita.';
-                                    } else if (files.some(file => {
+                                    } else if (!selectionError && files.some(file => {
                                         const nameLength = encoder.encode(file.name).length;
                                         const extensionLength = encoder.encode(file.name.slice(file.name.lastIndexOf('.') + 1)).length;
                                         // O hash e os separadores somam 37 bytes no nome temporário do Livewire.

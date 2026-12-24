@@ -155,6 +155,9 @@ para o compartilhamento antes de mudar o tráfego. Preserve os caminhos relativo
 compartilhamento na rotina de backup junto ao PostgreSQL.
 
 Consulte [a configuração de volumes NFS no Cloud Run](https://docs.cloud.google.com/run/docs/configuring/services/nfs-volume-mounts).
+Os envios de documentos e anexos aceitam até cinco arquivos de 10 MiB cada,
+com limite de 30 MiB no total. A diferença até o limite de 32 MiB do Cloud Run
+em HTTP/1 reserva espaço para os campos da requisição multipart.
 Cada download em ZIP aceita até 100 documentos e 100 MB.
 
 ## Build e deploy futuro

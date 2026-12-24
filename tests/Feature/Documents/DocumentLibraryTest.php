@@ -183,6 +183,22 @@ class DocumentLibraryTest extends TestCase
         $this->assertFileDoesNotExist($path);
     }
 
+    public function test_document_upload_rejects_a_batch_above_thirty_mib_before_persisting(): void
+    {
+        Storage::fake('local');
+        $team = Team::factory()->create();
+        $user = User::factory()->forTeam($team)->create();
+        $files = array_map(fn ($id) => UploadedFile::fake()->create("arquivo-{$id}.txt", 9216, 'text/plain'), range(1, 4));
+
+        Livewire::actingAs($user)->test(DocumentLibrary::class, ['team' => $team])
+            ->call('showUploadForm')->set('pendingFiles', $files)->call('uploadDocuments')
+            ->assertHasErrors('pendingFiles')->assertSee('30 MiB');
+        $this->assertDatabaseCount('team_documents', 0);
+
+        $this->actingAs($user)->postJson(route('livewire.upload-file'), ['files' => $files])
+            ->assertUnprocessable()->assertJsonValidationErrors('files');
+    }
+
     public function test_excess_files_and_missing_temporary_uploads_are_validation_errors(): void
     {
         Storage::fake('local');

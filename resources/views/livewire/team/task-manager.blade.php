@@ -1884,14 +1884,27 @@
                     </div>
 
                     @if ($form->taskId)
-                        <div class="mb-4 shrink-0 rounded-md border border-dashed border-border bg-muted/30 p-3">
+                        <div x-data="{ selectionError: '', uploading: false }" class="mb-4 shrink-0 rounded-md border border-dashed border-border bg-muted/30 p-3">
                             <label for="task-attachments" class="block text-xs font-medium text-foreground">Selecionar arquivos</label>
-                            <p class="mt-1 text-[11px] text-muted-foreground">Até 5 arquivos por envio, com no máximo 10 MB cada. PDF, documentos, planilhas, imagens ou TXT.</p>
+                            <p class="mt-1 text-[11px] text-muted-foreground">Até 5 arquivos de 10 MiB cada, com limite de 30 MiB por envio. PDF, documentos, planilhas, imagens ou TXT.</p>
                             <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-                                <input id="task-attachments" type="file" wire:model="pendingAttachments" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.webp,.txt" class="block w-full min-w-0 text-xs text-muted-foreground file:mr-3 file:h-8 file:rounded-md file:border-0 file:bg-background file:px-3 file:text-xs file:font-medium file:text-foreground hover:file:bg-accent sm:flex-1">
-                                <button type="button" wire:click="uploadAttachments" wire:loading.attr="disabled" wire:target="pendingAttachments,uploadAttachments" class="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:opacity-60"><i class="ph ph-upload-simple text-sm" aria-hidden="true"></i>Enviar</button>
+                                <input id="task-attachments" type="file" wire:model="pendingAttachments" multiple
+                                    x-on:livewire-upload-start="uploading = true"
+                                    x-on:livewire-upload-finish="uploading = false"
+                                    x-on:livewire-upload-cancel="uploading = false"
+                                    x-on:livewire-upload-error="uploading = false; selectionError = 'Não foi possível preparar os arquivos. Selecione-os novamente.'"
+                                    x-on:change.capture="
+                                        selectionError = $uploadBatchError(Array.from($el.files), @js(\App\Rules\UploadBatchSize::limits()));
+                                        if (selectionError) {
+                                            $event.stopImmediatePropagation();
+                                            $el.value = '';
+                                        }
+                                    "
+                                    accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.webp,.txt" class="block w-full min-w-0 text-xs text-muted-foreground file:mr-3 file:h-8 file:rounded-md file:border-0 file:bg-background file:px-3 file:text-xs file:font-medium file:text-foreground hover:file:bg-accent sm:flex-1">
+                                <button type="button" wire:click="uploadAttachments" :disabled="uploading || !!selectionError || !$wire.pendingAttachments.length" wire:loading.attr="disabled" wire:target="uploadAttachments" class="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:opacity-60"><i class="ph ph-upload-simple text-sm" aria-hidden="true"></i>Enviar</button>
                             </div>
                             <div wire:loading wire:target="pendingAttachments,uploadAttachments" class="mt-2 text-xs text-muted-foreground">Preparando arquivos…</div>
+                            <p role="alert" x-show="selectionError" x-cloak x-text="selectionError" class="mt-2 text-xs text-destructive"></p>
                             @error('pendingAttachments') <p class="mt-2 text-xs text-destructive">{{ $message }}</p> @enderror
                             @error('pendingAttachments.*') <p class="mt-2 text-xs text-destructive">{{ $message }}</p> @enderror
                         </div>

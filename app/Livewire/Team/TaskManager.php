@@ -38,6 +38,7 @@ use App\Models\Category;
 use App\Models\Task;
 use App\Models\Team;
 use App\Models\User;
+use App\Rules\UploadBatchSize;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Validator;
@@ -670,8 +671,8 @@ class TaskManager extends Component
         }
 
         $this->validate([
-            'pendingAttachments' => ['required', 'array', 'max:5'],
-            'pendingAttachments.*' => ['file', 'max:10240', 'mimes:pdf,doc,docx,xls,xlsx,png,jpg,jpeg,webp,txt'],
+            'pendingAttachments' => ['bail', 'required', 'array', 'max:'.UploadBatchSize::MAX_FILES, new UploadBatchSize],
+            'pendingAttachments.*' => ['file', 'max:'.UploadBatchSize::MAX_FILE_SIZE_KB, 'mimes:pdf,doc,docx,xls,xlsx,png,jpg,jpeg,webp,txt'],
         ]);
 
         try {

@@ -10,6 +10,7 @@ use App\Domain\Documents\Exceptions\DocumentFolderAlreadyExists;
 use App\Models\Team;
 use App\Models\TeamDocument;
 use App\Rules\DocumentFileType;
+use App\Rules\UploadBatchSize;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Str;
@@ -26,9 +27,9 @@ class DocumentLibrary extends Component
 {
     use AuthorizesRequests, WithFileUploads, WithPagination;
 
-    public const MAX_FILES = 5;
+    public const MAX_FILES = UploadBatchSize::MAX_FILES;
 
-    public const MAX_FILE_SIZE_KB = 10240;
+    public const MAX_FILE_SIZE_KB = UploadBatchSize::MAX_FILE_SIZE_KB;
 
     #[Locked]
     public Team $team;
@@ -129,6 +130,7 @@ class DocumentLibrary extends Component
 
         try {
             $this->validate([
+                'pendingFiles' => [new UploadBatchSize],
                 'pendingFiles.*' => [
                     'bail',
                     'file',
@@ -136,7 +138,7 @@ class DocumentLibrary extends Component
                     'max:'.self::MAX_FILE_SIZE_KB,
                 ],
             ], [
-                'pendingFiles.*.max' => 'Cada arquivo pode ter até 10 MB.',
+                'pendingFiles.*.max' => 'Cada arquivo pode ter até 10 MiB.',
             ]);
         } catch (UnableToRetrieveMetadata) {
             $this->reset('pendingFiles');

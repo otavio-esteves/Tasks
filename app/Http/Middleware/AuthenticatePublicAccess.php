@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Application\System\Queries\GetPublicAccessUser;
+use App\Rules\UploadBatchSize;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -46,6 +47,7 @@ class AuthenticatePublicAccess
 
         if ($request->routeIs('livewire.upload-file')) {
             abort_unless(Auth::check() && ! $request->session()->get('public_access_authenticated'), 403);
+            $request->validate(['files' => ['array', new UploadBatchSize]]);
         }
 
         return $next($request);
