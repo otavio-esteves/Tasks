@@ -113,6 +113,12 @@ class Task extends Model
         return $query->where('team_id', $teamId);
     }
 
+    public function scopeOverdue(Builder $query, string $today): Builder
+    {
+        return $query->where('due_date', '<', $today)
+            ->where('status', '!=', TaskStatus::Completed->value);
+    }
+
     public function scopeSearch(Builder $query, string $search): Builder
     {
         $term = mb_strtolower(trim($search));

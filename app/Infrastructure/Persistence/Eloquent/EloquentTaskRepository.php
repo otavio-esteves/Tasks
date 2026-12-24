@@ -17,6 +17,7 @@ use App\Models\User;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 class EloquentTaskRepository implements TaskRepository
@@ -333,6 +334,46 @@ class EloquentTaskRepository implements TaskRepository
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->paginate($perPage, ['*'], 'myWorkPage');
+    }
+
+    public function listOverdueForUser(User $user, int $perPage, bool $primaryTeamOnly = false): LengthAwarePaginator
+    {
+        return $this->overdueForUser($user, $primaryTeamOnly)
+            ->with('team:id,name')
+            ->orderByDesc('due_date')
+            ->orderByDesc('id')
+            ->paginate($perPage, ['id', 'team_id', 'code', 'title', 'due_date'], 'overduePage');
+    }
+
+    public function countOverdueForUser(User $user, bool $primaryTeamOnly = false): int
+    {
+        return $this->overdueForUser($user, $primaryTeamOnly)->toBase()->count();
+    }
+
+    /** @return Builder<Task> */
+    private function overdueForUser(User $user, bool $primaryTeamOnly): Builder
+    {
+        $query = $primaryTeamOnly
+            ? Task::query()->forTeam($user->team_id ?? 0)
+            : $this->tasksAccessibleTo($user);
+
+        return $query->overdue(Carbon::today()->toDateString());
+    }
+
+    /** @return Builder<Task> */
+    private function tasksAccessibleTo(User $user): Builder
+    {
+        $query = Task::query();
+        if ($user->isAdmin()) {
+            return $query;
+        }
+
+        $teamIds = $user->additionalTeams()->pluck('teams.id')->all();
+        if ($user->team_id !== null) {
+            $teamIds[] = $user->team_id;
+        }
+
+        return $query->whereIn('team_id', $teamIds);
     }
 
     public function reportForTeam(int $teamId, array $filters = []): TaskReportResult

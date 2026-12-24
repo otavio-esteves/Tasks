@@ -34,6 +34,11 @@ interface TaskRepository
      */
     public function listAssignedToUser(User $user, int $perPage = 15, array $statuses = []): LengthAwarePaginator;
 
+    /** @return LengthAwarePaginator<int, Task> */
+    public function listOverdueForUser(User $user, int $perPage, bool $primaryTeamOnly = false): LengthAwarePaginator;
+
+    public function countOverdueForUser(User $user, bool $primaryTeamOnly = false): int;
+
     /**
      * @param  array{assignee_id?:int|null,start_date?:string|null,end_date?:string|null}  $filters
      */

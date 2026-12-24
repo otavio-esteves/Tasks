@@ -1,0 +1,137 @@
+<?php
+
+namespace Tests\Feature\Announcements;
+
+use App\Application\System\Data\SystemAccessData;
+use App\Application\System\UpdateSystemAccess;
+use App\Domain\Tasks\TaskStatus;
+use App\Livewire\AnnouncementBoard;
+use App\Livewire\Team\TaskManager;
+use App\Models\Announcement;
+use App\Models\Category;
+use App\Models\Task;
+use App\Models\Team;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class AnnouncementBoardTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_overdue_alerts_follow_the_due_date_status_and_team_permissions(): void
+    {
+        $primary = Team::factory()->create();
+        $additional = Team::factory()->create();
+        $restricted = Team::factory()->create();
+        $user = User::factory()->forTeam($primary)->create();
+        $user->additionalTeams()->attach($additional);
+
+        $category = Category::factory()->create(['team_id' => $primary->id]);
+        $pending = Task::factory()->forCategory($category)->withStatus(TaskStatus::Pending);
+        $today = $pending->create(['title' => 'Prazo de hoje', 'due_date' => today()]);
+        $pending->create(['title' => 'Prazo de amanhã', 'due_date' => today()->addDay()]);
+        $pending->create(['title' => 'Tarefa sem prazo', 'due_date' => null]);
+        $pending->create(['title' => 'Tarefa concluída', 'due_date' => today()->subDay(), 'status' => TaskStatus::Completed]);
+        $pending->create(['title' => 'Tarefa excluída', 'due_date' => today()->subDay()])->delete();
+        $overdue = $pending->create(['title' => 'Atraso da equipe principal', 'due_date' => today()->subDay()]);
+        $otherCategory = Category::factory()->create(['team_id' => $additional->id]);
+        Task::factory()->forCategory($otherCategory)->create(['title' => 'Atraso da equipe adicional', 'due_date' => today()->subDay(), 'status' => TaskStatus::InProgress]);
+        $restrictedCategory = Category::factory()->create(['team_id' => $restricted->id]);
+        Task::factory()->forCategory($restrictedCategory)->withStatus(TaskStatus::Pending)
+            ->create(['title' => 'Atraso da equipe restrita', 'due_date' => today()->subDay()]);
+
+        $component = Livewire::actingAs($user)->test(AnnouncementBoard::class)
+            ->assertSee('Atraso da equipe principal')
+            ->assertSee('Atraso da equipe adicional')
+            ->assertSee('Prazo vencido em')
+            ->assertDontSee('Atraso da equipe restrita')
+            ->assertDontSee('Prazo de hoje')
+            ->assertDontSee('Prazo de amanhã')
+            ->assertDontSee('Tarefa sem prazo')
+            ->assertDontSee('Tarefa concluída')
+            ->assertDontSee('Tarefa excluída');
+
+        $this->travel(1)->day();
+        $overdue->update(['due_date' => today()->addDay()]);
+
+        $component->call('$refresh')
+            ->assertSee($today->title)
+            ->assertDontSee($overdue->title)
+            ->assertDontSee('Prazo de amanhã');
+    }
+
+    public function test_administrator_can_publish_edit_and_delete_an_announcement(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $component = Livewire::actingAs($admin)->test(AnnouncementBoard::class)
+            ->call('create')
+            ->call('save')
+            ->assertHasErrors(['title' => 'required', 'body' => 'required'])
+            ->set('title', 'Horário de atendimento')
+            ->set('body', 'A equipe atende das 8h às 17h.')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertDispatched('notification-count-changed')
+            ->assertSee('Aviso publicado.')
+            ->assertSee('Horário de atendimento');
+
+        $announcement = Announcement::query()->sole();
+
+        $component->call('edit', $announcement->id)
+            ->set('body', 'O atendimento termina às 16h.')
+            ->call('save')
+            ->assertSee('O atendimento termina às 16h.')
+            ->assertDontSee('A equipe atende das 8h às 17h.')
+            ->call('delete', $announcement->id)
+            ->assertDispatched('notification-count-changed')
+            ->assertDontSee('Horário de atendimento');
+
+        $this->assertSoftDeleted($announcement);
+    }
+
+    public function test_public_visitor_can_read_announcements_without_managing_them(): void
+    {
+        $team = Team::factory()->create();
+        $visitor = User::factory()->forTeam($team)->create();
+        $announcement = Announcement::query()->create(['title' => 'Comunicado geral', 'body' => 'Acesso de leitura.']);
+        app(UpdateSystemAccess::class)->handle(new SystemAccessData(loginRequired: false, publicUserId: $visitor->id));
+
+        $this->get(route('teams.tasks', ['team' => $team, 'view' => 'announcements']))
+            ->assertOk()
+            ->assertSee('data-testid="announcements-view-trigger"', false)
+            ->assertDontSee('data-testid="my-work-create-task"', false);
+
+        Livewire::actingAs($visitor)->test(AnnouncementBoard::class)
+            ->assertSee('Comunicado geral')
+            ->assertDontSee('Novo aviso')
+            ->call('create')->assertForbidden();
+
+        Livewire::test(AnnouncementBoard::class)->call('edit', $announcement->id)->assertForbidden();
+        Livewire::test(AnnouncementBoard::class)->call('save')->assertForbidden();
+        Livewire::test(AnnouncementBoard::class)->call('delete', $announcement->id)->assertForbidden();
+    }
+
+    public function test_sidebar_counts_notices_and_overdue_tasks_within_the_viewers_scope(): void
+    {
+        $primary = Team::factory()->create();
+        $additional = Team::factory()->create();
+        $restricted = Team::factory()->create();
+        $user = User::factory()->forTeam($primary)->create();
+        $user->additionalTeams()->attach($additional);
+
+        $panel = Livewire::actingAs($user)->test(TaskManager::class, ['team' => $primary])
+            ->assertDontSeeHtml('data-testid="notification-count"');
+        $notice = Announcement::query()->create(['title' => 'Comunicado', 'body' => 'Texto']);
+        Task::factory()->forTeam($primary)->withStatus(TaskStatus::Pending)->create(['due_date' => today()->subDay()]);
+        Task::factory()->forTeam($additional)->withStatus(TaskStatus::InProgress)->create(['due_date' => today()->subDay()]);
+        Task::factory()->forTeam($restricted)->withStatus(TaskStatus::Pending)->create(['due_date' => today()->subDay()]);
+        Task::factory()->forTeam($primary)->withStatus(TaskStatus::Pending)->create(['due_date' => today()]);
+
+        $panel->dispatch('notification-count-changed')->assertSee('3 notificações');
+        $notice->delete();
+        $panel->dispatch('notification-count-changed')->assertSee('2 notificações');
+    }
+}
