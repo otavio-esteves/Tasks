@@ -4,6 +4,7 @@ namespace App\Infrastructure\Persistence\Eloquent;
 
 use App\Application\Categories\Contracts\CategoryRepository;
 use App\Application\Categories\Data\CategoryMutationData;
+use App\Domain\Categories\DefaultChecklists;
 use App\Models\Category;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
@@ -48,6 +49,10 @@ class EloquentCategoryRepository implements CategoryRepository
     public function save(?Category $category, CategoryMutationData $data, string $slug): Category
     {
         $category ??= new Category;
+        if ($category->default_checklist === null && (! $category->exists || $category->slug !== $slug)) {
+            $category->default_checklist = DefaultChecklists::BY_SLUG[$slug] ?? null;
+        }
+
         $category->fill([
             ...$data->toPersistenceArray(),
             'slug' => $slug,

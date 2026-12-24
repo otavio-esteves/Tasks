@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Tasks;
 
+use App\Application\Categories\Data\CreateCategoryData;
+use App\Application\Categories\SaveCategory;
 use App\Livewire\Team\TaskManager;
 use App\Models\Category;
 use App\Models\Task;
@@ -41,6 +43,34 @@ class DefaultCategoryChecklistTest extends TestCase
         $this->assertSame('Despacho de encaminhamento ao Controle Interno', $registro->default_checklist[39]);
 
         $this->assertNull($other->refresh()->default_checklist);
+    }
+
+    public function test_new_categories_receive_the_same_defaults_as_existing_categories(): void
+    {
+        $team = Team::factory()->create();
+        $save = app(SaveCategory::class);
+        foreach (['Inexigibilidade' => 24, 'Dispensa de licitação' => 31, 'Registro de preços' => 40] as $name => $count) {
+            $category = $save->handle(null, new CreateCategoryData($name, $team->id, null));
+            $this->assertCount($count, $category->default_checklist);
+        }
+
+        $other = $save->handle(null, new CreateCategoryData('Outros', $team->id, null));
+        $this->assertNull($other->default_checklist);
+    }
+
+    public function test_upgrade_fills_missing_defaults_without_overwriting_custom_or_deleted_categories(): void
+    {
+        $missing = Category::factory()->create(['slug' => 'inexigibilidade']);
+        $custom = Category::factory()->create(['slug' => 'registro-de-precos', 'default_checklist' => ['Etapa própria']]);
+        $deleted = Category::factory()->create(['slug' => 'dispensa-de-licitacao']);
+        $deleted->delete();
+
+        $migration = require database_path('migrations/2026_12_24_000000_fill_missing_category_checklists.php');
+        $migration->up();
+
+        $this->assertCount(24, $missing->refresh()->default_checklist);
+        $this->assertSame(['Etapa própria'], $custom->refresh()->default_checklist);
+        $this->assertNull($deleted->refresh()->default_checklist);
     }
 
     public function test_task_creation_prefills_and_allows_customizing_the_selected_category_checklist(): void
