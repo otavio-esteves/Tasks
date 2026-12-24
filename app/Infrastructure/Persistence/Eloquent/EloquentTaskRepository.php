@@ -10,11 +10,14 @@ use App\Application\Tasks\Data\IndicatorPeriodData;
 use App\Application\Tasks\Data\TaskListResult;
 use App\Application\Tasks\Data\TaskReportResult;
 use App\Application\Tasks\Data\UpdateTaskData;
+use App\Domain\Tasks\Exceptions\ChecklistItemRemoved;
 use App\Domain\Tasks\Exceptions\TaskNotFound;
 use App\Domain\Tasks\Exceptions\TaskReportTooLarge;
+use App\Domain\Tasks\TaskDateRange;
 use App\Domain\Tasks\TaskStatus;
 use App\Models\Task;
 use App\Models\TaskChecklist;
+use App\Models\TaskHistory;
 use App\Models\User;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
@@ -45,14 +48,14 @@ class EloquentTaskRepository implements TaskRepository
                 'user_id' => $userId,
             ]);
 
-            return $task->fresh(['category', 'assignees', 'checklistItems', 'histories.user', 'attachments']);
+            return $task->fresh(['category', 'assignees', 'checklistItems', 'attachments']);
         });
     }
 
     public function findByIdForTeam(int $teamId, int $taskId): ?Task
     {
         return Task::query()
-            ->with(['category', 'assignees', 'checklistItems', 'histories.user', 'attachments'])
+            ->with(['category', 'assignees', 'checklistItems', 'attachments'])
             ->forTeam($teamId)
             ->whereKey($taskId)
             ->first();
@@ -64,10 +67,19 @@ class EloquentTaskRepository implements TaskRepository
         UpdateTaskData $data,
         bool $writeChecklist = true,
         ?ChecklistChangeData $checklistChange = null,
+        ?UpdateTaskData $original = null,
     ): Task {
-        return DB::transaction(function () use ($task, $userId, $data, $writeChecklist, $checklistChange): Task {
+        return DB::transaction(function () use ($task, $userId, $data, $writeChecklist, $checklistChange, $original): Task {
             $task = $this->lockTask($task);
-            $original = $task->getOriginal();
+            if ($original !== null) {
+                $data = $data->mergeChanges($original, UpdateTaskData::fromTask($task, includeChecklist: false));
+            }
+
+            if ($task->start_date?->toDateString() !== $data->startDate || $task->due_date?->toDateString() !== $data->dueDate) {
+                TaskDateRange::ensureOrdered($data->startDate, $data->dueDate);
+            }
+
+            $previous = $task->getOriginal();
 
             $oldAssigneeIds = $task->assignees->pluck('id')->map(fn ($id): int => (int) $id)->sort()->values()->all();
 
@@ -80,42 +92,42 @@ class EloquentTaskRepository implements TaskRepository
 
             // Standard field changes
             if (array_key_exists('title', $changes)) {
-                $old = $original['title'] ?? '';
+                $old = $previous['title'] ?? '';
                 $new = $changes['title'];
                 $logs[] = "Título alterado de '{$old}' para '{$new}'.";
                 $metadata['title'] = ['from' => $old, 'to' => $new];
             }
             if (array_key_exists('location', $changes)) {
-                $old = $original['location'] ?? 'Nenhum';
+                $old = $previous['location'] ?? 'Nenhum';
                 $new = $changes['location'] ?? 'Nenhum';
                 $logs[] = "Localização alterada de '{$old}' para '{$new}'.";
                 $metadata['location'] = ['from' => $old, 'to' => $new];
             }
             if (array_key_exists('start_date', $changes)) {
-                $old = isset($original['start_date']) ? Carbon::parse($original['start_date'])->format('d/m/Y') : 'Não definida';
+                $old = isset($previous['start_date']) ? Carbon::parse($previous['start_date'])->format('d/m/Y') : 'Não definida';
                 $new = isset($changes['start_date']) ? Carbon::parse($changes['start_date'])->format('d/m/Y') : 'Não definida';
                 $logs[] = "Data inicial alterada de {$old} para {$new}.";
                 $metadata['start_date'] = ['from' => $old, 'to' => $new];
             }
             if (array_key_exists('due_date', $changes)) {
-                $old = isset($original['due_date']) ? Carbon::parse($original['due_date'])->format('d/m/Y') : 'Não definido';
+                $old = isset($previous['due_date']) ? Carbon::parse($previous['due_date'])->format('d/m/Y') : 'Não definido';
                 $new = isset($changes['due_date']) ? Carbon::parse($changes['due_date'])->format('d/m/Y') : 'Não definido';
                 $logs[] = "Data final alterada de {$old} para {$new}.";
                 $metadata['due_date'] = ['from' => $old, 'to' => $new];
             }
             if (array_key_exists('is_urgent', $changes)) {
-                $old = ! empty($original['is_urgent']) ? 'Urgente' : 'Normal';
+                $old = ! empty($previous['is_urgent']) ? 'Urgente' : 'Normal';
                 $new = ! empty($changes['is_urgent']) ? 'Urgente' : 'Normal';
                 $logs[] = "Prioridade alterada de {$old} para {$new}.";
                 $metadata['is_urgent'] = ['from' => $old, 'to' => $new];
             }
             if (array_key_exists('observation', $changes)) {
                 $logs[] = 'Observação atualizada.';
-                $metadata['observation'] = ['from' => $original['observation'] ?? '', 'to' => $changes['observation'] ?? ''];
+                $metadata['observation'] = ['from' => $previous['observation'] ?? '', 'to' => $changes['observation'] ?? ''];
             }
             if (array_key_exists('category_id', $changes)) {
                 $logs[] = 'Categoria alterada.';
-                $metadata['category_id'] = ['from' => $original['category_id'] ?? '', 'to' => $changes['category_id'] ?? ''];
+                $metadata['category_id'] = ['from' => $previous['category_id'] ?? '', 'to' => $changes['category_id'] ?? ''];
             }
 
             $newAssigneeIds = collect($data->assigneeIds)->sort()->values()->all();
@@ -139,8 +151,16 @@ class EloquentTaskRepository implements TaskRepository
                 ]);
             }
 
-            return $task->fresh(['category', 'assignees', 'checklistItems', 'histories.user', 'attachments']);
+            return $task->fresh(['category', 'assignees', 'checklistItems', 'attachments']);
         });
+    }
+
+    /** @return \Illuminate\Pagination\LengthAwarePaginator<int, TaskHistory> */
+    public function historyForTask(int $teamId, int $taskId, int $perPage): LengthAwarePaginator
+    {
+        $task = Task::query()->forTeam($teamId)->find($taskId) ?? throw new TaskNotFound;
+
+        return $task->histories()->with('user:id,name')->paginate($perPage, ['*'], 'taskHistoryPage');
     }
 
     public function changeChecklist(Task $task, int $userId, ChecklistChangeData $change): Task
@@ -157,13 +177,17 @@ class EloquentTaskRepository implements TaskRepository
                 ]);
             }
 
-            return $task->load(['checklistItems', 'histories.user']);
+            return $task->load('checklistItems');
         });
     }
 
     /** @return list<ChecklistItemData> */
     private function checklistWithChange(Task $task, ChecklistChangeData $change): array
     {
+        if ($change->completed !== null && ! $task->checklistItems->contains('id', $change->itemId)) {
+            throw new ChecklistItemRemoved;
+        }
+
         $items = [];
         foreach ($task->checklistItems as $item) {
             if ($item->id !== $change->itemId) {
@@ -304,7 +328,7 @@ class EloquentTaskRepository implements TaskRepository
                 ],
             ]);
 
-            return $task->fresh(['category', 'assignees', 'checklistItems', 'histories.user', 'attachments']);
+            return $task->fresh(['category', 'assignees', 'checklistItems', 'attachments']);
         });
     }
 

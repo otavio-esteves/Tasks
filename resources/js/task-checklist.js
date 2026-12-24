@@ -90,7 +90,9 @@ document.addEventListener('alpine:init', () => {
                     this.pending.shift();
                 } else {
                     const addition = this.pending.find(change => change.method === 'addChecklistItem');
-                    this.error = 'Não foi possível salvar as alterações pendentes do checklist. Tente novamente.';
+                    this.error = wire.$el.querySelector('[data-checklist-conflict]')
+                        ? ''
+                        : 'Não foi possível salvar as alterações pendentes do checklist. Tente novamente.';
 
                     if (addition && this.draft) {
                         this.error += ` Etapa não adicionada: ${addition.label}`;

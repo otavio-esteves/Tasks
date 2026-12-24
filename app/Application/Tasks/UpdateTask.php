@@ -7,7 +7,6 @@ use App\Application\Tasks\Data\ChecklistChangeData;
 use App\Application\Tasks\Data\UpdateTaskData;
 use App\Application\Tasks\Validators\EnsureAssigneesBelongToTeam;
 use App\Application\Tasks\Validators\EnsureCategoryBelongsToTeam;
-use App\Domain\Tasks\TaskDateRange;
 use App\Models\Task;
 
 class UpdateTask
@@ -26,15 +25,17 @@ class UpdateTask
         UpdateTaskData $data,
         bool $writeChecklist = true,
         ?ChecklistChangeData $checklistChange = null,
+        ?UpdateTaskData $original = null,
     ): Task {
-        $this->ensureCategoryBelongsToTeam->handle($teamId, $data->categoryId);
-        $this->ensureAssigneesBelongToTeam->handle($teamId, $data->assigneeIds);
-
-        $task = $this->getTask->handle($teamId, $taskId);
-        if ($task->start_date?->toDateString() !== $data->startDate || $task->due_date?->toDateString() !== $data->dueDate) {
-            TaskDateRange::ensureOrdered($data->startDate, $data->dueDate);
+        if ($original === null || $data->categoryId !== $original->categoryId) {
+            $this->ensureCategoryBelongsToTeam->handle($teamId, $data->categoryId);
+        }
+        if ($original === null || $data->assigneeIds !== $original->assigneeIds) {
+            $this->ensureAssigneesBelongToTeam->handle($teamId, $data->assigneeIds);
         }
 
-        return $this->tasks->update($task, $userId, $data, $writeChecklist, $checklistChange);
+        $task = $this->getTask->handle($teamId, $taskId);
+
+        return $this->tasks->update($task, $userId, $data, $writeChecklist, $checklistChange, $original);
     }
 }

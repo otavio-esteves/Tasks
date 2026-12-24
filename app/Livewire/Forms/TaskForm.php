@@ -57,14 +57,13 @@ class TaskForm extends Form
     ])]
     public array $checklistItems = [];
 
-    public array $historyItems = [];
-
     /** @var list<array{id:int,name:string,mimeType:string,size:int}> */
     public array $attachments = [];
 
-    public function setTask(Task $task, bool $includePrivateDetails = true): void
+    public function setTask(Task $task, bool $includePrivateDetails = true): UpdateTaskData
     {
-        $data = UpdateTaskData::fromTask($task)->toFormState();
+        $original = UpdateTaskData::fromTask($task);
+        $data = $original->toFormState();
 
         $this->taskId = $task->id;
         $this->title = $data['title'];
@@ -77,13 +76,14 @@ class TaskForm extends Form
         $this->observation = $data['observation'];
         $this->currentStatus = $task->status->value;
         $this->checklistItems = $data['checklistItems'];
-        $this->historyItems = $includePrivateDetails ? $data['historyItems'] : [];
         $this->attachments = $includePrivateDetails ? $task->attachments->map(fn ($attachment): array => [
             'id' => $attachment->id,
             'name' => $attachment->original_name,
             'mimeType' => $attachment->mime_type,
             'size' => $attachment->size,
         ])->all() : [];
+
+        return $original;
     }
 
     public function addChecklistItem(): void

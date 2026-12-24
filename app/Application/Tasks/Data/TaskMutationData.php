@@ -58,7 +58,7 @@ abstract readonly class TaskMutationData
         );
     }
 
-    public static function fromTask(Task $task): static
+    public static function fromTask(Task $task, bool $includeChecklist = true): static
     {
         /** @var Carbon|null $startDate */
         $startDate = $task->start_date;
@@ -73,16 +73,16 @@ abstract readonly class TaskMutationData
             dueDate: $dueDate?->format('Y-m-d'),
             isUrgent: (bool) $task->is_urgent,
             observation: self::normalizeNullableString($task->observation),
-            checklistItems: array_values(
+            checklistItems: $includeChecklist ? array_values(
                 $task->checklistItems
                     ->map(fn (TaskChecklist $item) => ChecklistItemData::fromModel($item))
                     ->all(),
-            ),
-            historyItems: array_values(
+            ) : [],
+            historyItems: $task->relationLoaded('histories') ? array_values(
                 $task->histories
                     ->map(fn (TaskHistory $item) => HistoryItemData::fromModel($item))
                     ->all(),
-            ),
+            ) : [],
             assigneeIds: array_values($task->assignees->pluck('id')->map(fn ($id): int => (int) $id)->all()),
         );
     }

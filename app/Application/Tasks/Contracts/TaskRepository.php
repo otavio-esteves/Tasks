@@ -9,6 +9,7 @@ use App\Application\Tasks\Data\TaskReportResult;
 use App\Application\Tasks\Data\UpdateTaskData;
 use App\Domain\Tasks\TaskStatus;
 use App\Models\Task;
+use App\Models\TaskHistory;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
@@ -24,7 +25,11 @@ interface TaskRepository
         UpdateTaskData $data,
         bool $writeChecklist = true,
         ?ChecklistChangeData $checklistChange = null,
+        ?UpdateTaskData $original = null,
     ): Task;
+
+    /** @return \Illuminate\Pagination\LengthAwarePaginator<int, TaskHistory> */
+    public function historyForTask(int $teamId, int $taskId, int $perPage): LengthAwarePaginator;
 
     public function changeChecklist(Task $task, int $userId, ChecklistChangeData $change): Task;
 

@@ -13,6 +13,7 @@ use App\Models\Task;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -130,8 +131,14 @@ class AnnouncementBoardTest extends TestCase
         Task::factory()->forTeam($restricted)->withStatus(TaskStatus::Pending)->create(['due_date' => today()->subDay()]);
         Task::factory()->forTeam($primary)->withStatus(TaskStatus::Pending)->create(['due_date' => today()]);
 
-        $panel->dispatch('notification-count-changed')->assertSee('3 notificações');
+        DB::enableQueryLog();
+        $panel->dispatch('notification-count-changed')->assertSet('notificationCount', 3);
+        $taskQueries = array_filter(DB::getQueryLog(), fn ($query) => str_contains($query['query'], 'from "tasks"'));
+        DB::disableQueryLog();
+        $this->assertCount(1, $taskQueries);
+        $panel->call('$refresh')->assertSee('3 notificações');
         $notice->delete();
-        $panel->dispatch('notification-count-changed')->assertSee('2 notificações');
+        $panel->dispatch('notification-count-changed')->assertSet('notificationCount', 2);
+        $panel->call('$refresh')->assertSee('2 notificações');
     }
 }

@@ -136,7 +136,7 @@
         });
         $wire.$hook('commit', event => checklist.observe(event));
      "
-     x-on:open-task-modal.window="modalOpen = true; modalView = $event.detail.view || 'details'; mode = $event.detail.mode"
+     x-on:open-task-modal.window="checklist.resetDraft(); modalOpen = true; modalView = $event.detail.view || 'details'; mode = $event.detail.mode"
      x-on:task-saved.window="modalOpen = false; checklist.resetDraft()"
      x-on:task-modal-closed.window="modalOpen = false; checklist.resetDraft()"
      x-on:keydown.escape.window="
@@ -243,11 +243,13 @@
                         :aria-current="panelView === 'announcements' ? 'page' : null">
                         <i class="ph-duotone ph-megaphone text-lg" aria-hidden="true"></i>
                         <span>Avisos</span>
-                        @if ($notificationCount > 0)
-                            <span data-testid="notification-count" aria-hidden="true"
-                                class="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-none text-destructive-foreground tabular-nums">{{ $notificationCount }}</span>
-                            <span class="sr-only">{{ trans_choice('{1} :count notificação|[2,*] :count notificações', $notificationCount) }}</span>
-                        @endif
+                        <span class="ml-auto" x-show="$wire.notificationCount > 0" @if (!$notificationCount) x-cloak @endif>
+                            <span @if ($notificationCount) data-testid="notification-count" @endif
+                                x-bind:data-testid="$wire.notificationCount > 0 ? 'notification-count' : null"
+                                x-text="$wire.notificationCount" aria-hidden="true"
+                                class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-none text-destructive-foreground tabular-nums">{{ $notificationCount }}</span>
+                            <span class="sr-only" x-text="$wire.notificationCount + ($wire.notificationCount === 1 ? ' notificação' : ' notificações')">{{ trans_choice('{1} :count notificação|[2,*] :count notificações', $notificationCount) }}</span>
+                        </span>
                     </button>
 
                     <button type="button" data-testid="indicators-view-trigger"
@@ -1608,19 +1610,19 @@
                             </div>
                         </div>
                     </div>
-                    <button type="button" x-on:click="modalView = 'attachments'" aria-label="Exibir arquivos da tarefa"
+                    <button type="button" x-on:click="modalView = 'attachments'; if ($wire.historyOpen) $wire.closeHistory()" aria-label="Exibir arquivos da tarefa"
                         :class="modalView === 'attachments' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'"
                         class="flex h-8 w-8 items-center justify-center rounded-md transition-colors"
                         title="Arquivos da tarefa">
                         <i class="ph ph-files text-xl"></i>
                     </button>
-                    <button type="button" x-on:click="modalView = 'details'" aria-label="Exibir detalhes da tarefa"
+                    <button type="button" x-on:click="modalView = 'details'; if ($wire.historyOpen) $wire.closeHistory()" aria-label="Exibir detalhes da tarefa"
                         :class="modalView === 'details' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'"
                         class="flex h-8 w-8 items-center justify-center rounded-md transition-colors"
                         title="Detalhes da Tarefa">
                         <i class="ph ph-info text-2xl"></i>
                     </button>
-                    <button type="button" x-on:click="modalView = 'history'" aria-label="Exibir histórico da tarefa"
+                    <button type="button" x-on:click="modalView = 'history'; $wire.openHistory()" aria-label="Exibir histórico da tarefa"
                         class="flex h-8 w-8 items-center justify-center rounded-md transition-colors"
                         :class="modalView === 'history' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'"
                         title="Histórico de Alterações">
@@ -1650,6 +1652,20 @@
 
             <p role="alert" x-show="taskModalCloseError || checklist.error" x-text="taskModalCloseError || checklist.error"
                 class="shrink-0 border-b border-destructive/25 bg-destructive/10 px-4 py-2 text-sm text-destructive sm:px-6"></p>
+
+            @error('taskConflict')
+                <div role="alert" class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-destructive/25 bg-destructive/10 px-4 py-2 text-sm text-destructive">
+                    <span>{{ $message }}</span>
+                    <button type="button" wire:click="edit({{ $form->taskId }})"
+                        wire:confirm="Recarregar a tarefa e descartar as alterações ainda não salvas?"
+                        class="rounded-md border border-destructive/30 px-3 py-1.5 font-medium focus-visible:ring-2 focus-visible:ring-ring">
+                        Recarregar tarefa
+                    </button>
+                </div>
+            @enderror
+            @error('checklist')
+                <p role="alert" data-checklist-conflict class="shrink-0 border-b border-destructive/25 bg-destructive/10 px-4 py-2 text-sm text-destructive">{{ $message }}</p>
+            @enderror
 
             <form wire:submit="save"
                 x-on:submit.capture="
@@ -1939,16 +1955,17 @@
                 </section>
 
                 <div class="flex h-full flex-col overflow-hidden p-4 sm:p-6" x-show="modalView === 'history'">
+                    @if ($history)
                     <div class="flex items-center justify-between gap-3 mb-2 shrink-0">
-                        <label class="block text-sm font-semibold tracking-tight text-foreground">Histórico de alterações</label>
+                        <h3 class="block text-sm font-semibold tracking-tight text-foreground">Histórico de alterações</h3>
                         <span class="text-[11px] font-medium text-muted-foreground">
-                            {{ count($form->historyItems) }} {{ count($form->historyItems) === 1 ? 'registro' : 'registros' }}
+                            {{ $history->total() }} {{ $history->total() === 1 ? 'registro' : 'registros' }}
                         </span>
                     </div>
 
                     <ul class="space-y-3 flex-1 overflow-y-auto custom-scrollbar mb-4 min-h-0 pr-2">
-                        @forelse ($form->historyItems as $index => $item)
-                            <li wire:key="history-item-{{ $index }}" x-data="{ expanded: false }"
+                        @forelse ($history as $item)
+                            <li wire:key="history-item-{{ $item['id'] }}" x-data="{ expanded: false }"
                                 class="flex flex-col gap-2 rounded-md border border-border bg-card p-4 text-card-foreground shadow-sm">
                                 
                                 <div class="flex items-start justify-between gap-3">
@@ -2078,6 +2095,12 @@
                             </li>
                         @endforelse
                     </ul>
+                    {{ $history->links() }}
+                    @elseif ($form->taskId)
+                        <p role="status" class="text-sm text-muted-foreground">Carregando histórico…</p>
+                    @else
+                        <p class="text-sm text-muted-foreground">Crie a tarefa para consultar seu histórico.</p>
+                    @endif
                 </div>
 
             </form>

@@ -234,6 +234,115 @@ class TaskLivewireTest extends TestCase
         $this->assertSame('2026-06-30', $task->refresh()->due_date->toDateString());
     }
 
+    public function test_two_tabs_merge_independent_edits_and_reject_conflicting_fields(): void
+    {
+        $team = Team::factory()->create();
+        $user = User::factory()->forTeam($team)->create();
+        $assignee = User::factory()->forTeam($team)->create();
+        $task = Task::factory()->forTeam($team)->create([
+            'title' => 'Título original', 'location' => 'Sala 1', 'start_date' => '2026-12-01', 'due_date' => '2026-12-20',
+        ]);
+
+        $first = Livewire::actingAs($user)->test(TaskManager::class, ['team' => $team])->call('edit', $task->id);
+        $second = Livewire::actingAs($user)->test(TaskManager::class, ['team' => $team])->call('edit', $task->id);
+        $third = Livewire::actingAs($user)->test(TaskManager::class, ['team' => $team])->call('edit', $task->id);
+
+        $first->set('form.title', 'Título revisado')->set('form.startDate', '2026-12-10')
+            ->call('toggleAssignee', $assignee->id)->call('save')->assertHasNoErrors();
+        $second->set('form.location', 'Sala 2')->set('form.dueDate', '2026-12-25')
+            ->call('save')->assertHasNoErrors();
+
+        $this->assertSame('Título revisado', $task->refresh()->title);
+        $this->assertSame('Sala 2', $task->location);
+        $this->assertSame('2026-12-10', $task->start_date->toDateString());
+        $this->assertSame('2026-12-25', $task->due_date->toDateString());
+        $this->assertSame([$assignee->id], $task->assignees->pluck('id')->all());
+
+        $third->set('form.title', 'Outro título')->set('form.location', 'Sala 3')
+            ->call('save')->assertHasErrors('taskConflict')->assertNotDispatched('task-saved')
+            ->assertSet('form.title', 'Outro título')->assertSee('Recarregar tarefa');
+        $this->assertSame('Título revisado', $task->refresh()->title);
+        $this->assertSame('Sala 2', $task->location);
+        $this->assertSame(2, $task->histories()->count());
+    }
+
+    public function test_inline_edits_detect_conflicts_and_leave_other_fields_intact(): void
+    {
+        $team = Team::factory()->create();
+        $user = User::factory()->forTeam($team)->create();
+        $task = Task::factory()->forTeam($team)->create(['title' => 'Original', 'location' => 'Sala 1']);
+        $panel = Livewire::actingAs($user)->test(TaskManager::class, ['team' => $team]);
+
+        $panel->call('startInlineEdit', $task->id, 'title')->set('inlineEditValue', 'Título da primeira aba');
+        $task->update(['title' => 'Título da segunda aba']);
+        $panel->call('saveInlineEdit')->assertHasErrors('inlineEditValue')->assertNotDispatched('task-inline-updated');
+        $this->assertSame('Título da segunda aba', $task->refresh()->title);
+
+        $panel->call('startInlineEdit', $task->id, 'location')->set('inlineEditValue', 'Sala 2');
+        $task->update(['title' => 'Novo título']);
+        $panel->call('saveInlineEdit')->assertHasNoErrors();
+        $this->assertSame('Novo título', $task->refresh()->title);
+        $this->assertSame('Sala 2', $task->location);
+    }
+
+    public function test_merged_dates_are_validated_against_the_latest_task(): void
+    {
+        $team = Team::factory()->create();
+        $user = User::factory()->forTeam($team)->create();
+        $task = Task::factory()->forTeam($team)->create(['start_date' => '2026-12-01', 'due_date' => '2026-12-20']);
+        $first = Livewire::actingAs($user)->test(TaskManager::class, ['team' => $team])->call('edit', $task->id);
+        $second = Livewire::actingAs($user)->test(TaskManager::class, ['team' => $team])->call('edit', $task->id);
+
+        $first->set('form.startDate', '2026-12-15')->call('save')->assertHasNoErrors();
+        $second->set('form.dueDate', '2026-12-10')->call('save')->assertHasErrors('form.dueDate');
+        $this->assertSame('2026-12-20', $task->refresh()->due_date->toDateString());
+    }
+
+    public function test_completion_of_a_removed_step_reports_a_conflict_and_refreshes_the_checklist(): void
+    {
+        $team = Team::factory()->create();
+        $user = User::factory()->forTeam($team)->create();
+        $task = Task::factory()->forTeam($team)->create();
+        $item = $task->checklistItems()->create(['label' => 'Revisar', 'is_completed' => false, 'sort_order' => 0]);
+        $first = Livewire::actingAs($user)->test(TaskManager::class, ['team' => $team])->call('edit', $task->id);
+        $second = Livewire::actingAs($user)->test(TaskManager::class, ['team' => $team])->call('edit', $task->id);
+
+        $first->call('removeChecklistItem', 0, $item->id)->assertReturned(true);
+        $second->call('toggleChecklistItem', 0, $item->id, true)
+            ->assertReturned(false)->assertHasErrors('checklist')->assertSee('Esta etapa foi removida')
+            ->assertSet('form.checklistItems', []);
+        $this->assertSame(1, $task->histories()->count());
+    }
+
+    public function test_history_cannot_load_a_task_from_another_team(): void
+    {
+        $team = Team::factory()->create();
+        $user = User::factory()->forTeam($team)->create();
+        $otherTask = Task::factory()->create();
+        $otherTask->histories()->create(['description' => 'Histórico da outra equipe']);
+
+        Livewire::actingAs($user)->test(TaskManager::class, ['team' => $team])
+            ->set('form.taskId', $otherTask->id)
+            ->call('openHistory')->assertHasErrors('taskConflict')->assertDontSee('Histórico da outra equipe');
+    }
+
+    public function test_history_is_loaded_on_demand_and_paginated_independently(): void
+    {
+        $team = Team::factory()->create();
+        $user = User::factory()->forTeam($team)->create();
+        $task = Task::factory()->forTeam($team)->create();
+        foreach (range(1, 11) as $number) {
+            $task->histories()->create(['description' => "Evento {$number}.", 'user_id' => $user->id]);
+        }
+
+        Livewire::actingAs($user)->test(TaskManager::class, ['team' => $team])
+            ->call('edit', $task->id)->assertDontSee('Evento 11.')
+            ->call('openHistory')->assertSee('Evento 11.')->assertDontSee('Evento 1.')
+            ->call('nextPage', 'taskHistoryPage')->assertSee('Evento 1.')->assertDontSee('Evento 11.')
+            ->call('closeHistory')->assertDontSee('Evento 1.')
+            ->call('openHistory')->assertSee('Evento 11.')->assertDontSee('Evento 1.');
+    }
+
     public function test_checking_items_in_two_tabs_preserves_both_changes(): void
     {
         $team = Team::factory()->create();
@@ -392,6 +501,7 @@ class TaskLivewireTest extends TestCase
             ->call('save')
             ->assertHasNoErrors()
             ->call('edit', $task->id)
+            ->call('openHistory')
             ->assertSee('Responsável visível')
             ->assertSee('Responsáveis pela tarefa atualizados.');
 

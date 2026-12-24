@@ -102,6 +102,7 @@ class SystemAccessManagerTest extends TestCase
 
         foreach ([
             'save' => [],
+            'openHistory' => [],
             'startInlineEdit' => [$task->id, 'due_date'],
             'cycleStatus' => [$task->id],
             'delete' => [$task->id],
