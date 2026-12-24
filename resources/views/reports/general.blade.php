@@ -47,9 +47,19 @@
             .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .chart { padding: 12px; }
             .bar-row { grid-template-columns: 72px minmax(0, 1fr) 26px; gap: 7px; }
-            .columns { grid-template-columns: repeat(5, minmax(56px, 1fr)); overflow-x: auto; }
+            .columns { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+            .column span { overflow-wrap: anywhere; }
+            .column-bar { max-width: 100%; }
             .pie-layout { flex-direction: column; gap: 16px; }
-            table { min-width: 720px; }
+            .table-wrap { overflow: visible; }
+            table { display: block; }
+            thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+            tbody { display: grid; gap: 10px; }
+            tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 12px; border: 1px solid #e4e4e7; border-radius: 6px; }
+            td { min-width: 0; padding: 0; border: 0; white-space: normal; overflow-wrap: anywhere; }
+            td[data-label]::before { display: block; margin-bottom: 3px; color: #71717a; content: attr(data-label); }
+            .task-title { grid-column: 1 / -1; grid-row: 1; padding-bottom: 8px; border-bottom: 1px solid #e4e4e7; }
+            td[colspan] { grid-column: 1 / -1; }
         }
         @page { size: A4 landscape; margin: 12mm; }
         @media print { body { padding: 0; background: #fff; } .toolbar { display: none; } .page { width: 100%; padding: 0; border: 0; } .table-wrap { overflow: visible; } tr { break-inside: avoid; } }
@@ -118,13 +128,33 @@
         </section>
 
         <div class="table-wrap">
-            <table>
-                <thead><tr><th>Código</th><th>Tarefa</th><th>Categoria</th><th>Responsáveis</th><th>Status</th><th>Prioridade</th><th>Data inicial</th><th>Data final</th></tr></thead>
-                <tbody>
+            <table role="table" aria-label="Tarefas do relatório">
+                <thead role="rowgroup">
+                    <tr role="row">
+                        <th scope="col" role="columnheader">Código</th>
+                        <th scope="col" role="columnheader">Tarefa</th>
+                        <th scope="col" role="columnheader">Categoria</th>
+                        <th scope="col" role="columnheader">Responsáveis</th>
+                        <th scope="col" role="columnheader">Status</th>
+                        <th scope="col" role="columnheader">Prioridade</th>
+                        <th scope="col" role="columnheader">Data inicial</th>
+                        <th scope="col" role="columnheader">Data final</th>
+                    </tr>
+                </thead>
+                <tbody role="rowgroup">
                     @forelse ($report->tasks as $task)
-                        <tr><td>{{ $task->code }}</td><td><strong>{{ $task->title }}</strong><br><span class="muted">{{ $task->location ?: 'Sem localização' }}</span></td><td>{{ $task->category?->name ?? '—' }}</td><td>{{ $task->assignees->pluck('name')->join(', ') ?: 'Sem responsável' }}</td><td class="status">{{ $task->status->label() }}</td><td>{{ $task->is_urgent ? 'Urgente' : 'Normal' }}</td><td>{{ $task->start_date?->format('d/m/Y') ?? 'Sem data inicial' }}</td><td>{{ $task->due_date?->format('d/m/Y') ?? 'Sem data final' }}</td></tr>
+                        <tr role="row">
+                            <td role="cell" data-label="Código">{{ $task->code }}</td>
+                            <td role="cell" class="task-title"><strong>{{ $task->title }}</strong><br><span class="muted">{{ $task->location ?: 'Sem localização' }}</span></td>
+                            <td role="cell" data-label="Categoria">{{ $task->category?->name ?? '—' }}</td>
+                            <td role="cell" data-label="Responsáveis">{{ $task->assignees->pluck('name')->join(', ') ?: 'Sem responsável' }}</td>
+                            <td role="cell" data-label="Status" class="status">{{ $task->status->label() }}</td>
+                            <td role="cell" data-label="Prioridade">{{ $task->is_urgent ? 'Urgente' : 'Normal' }}</td>
+                            <td role="cell" data-label="Data inicial">{{ $task->start_date?->format('d/m/Y') ?? 'Sem data inicial' }}</td>
+                            <td role="cell" data-label="Data final">{{ $task->due_date?->format('d/m/Y') ?? 'Sem data final' }}</td>
+                        </tr>
                     @empty
-                        <tr><td colspan="8" style="padding: 28px; text-align: center; color: #71717a;">Nenhuma tarefa encontrada para os filtros informados.</td></tr>
+                        <tr role="row"><td role="cell" colspan="8" style="padding: 28px; text-align: center; color: #71717a;">Nenhuma tarefa encontrada para os filtros informados.</td></tr>
                     @endforelse
                 </tbody>
             </table>

@@ -35,7 +35,9 @@
                     {{ $slot }}
                 </main>
 
-                <p class="mt-5 text-center text-xs text-muted-foreground">Acesso restrito a usuários autorizados.</p>
+                @unless (request()->routeIs('login'))
+                    <p class="mt-5 text-center text-xs text-muted-foreground">Acesso restrito a usuários autorizados.</p>
+                @endunless
             </div>
         </div>
     </body>

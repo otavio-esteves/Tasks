@@ -36,5 +36,7 @@
                 {{ $slot }}
             </main>
         </div>
+
+        <x-confirmation-dialog />
     </body>
 </html>

@@ -35,7 +35,7 @@
 
     @if ($isTeamEditOpen)
         <div class="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 p-2 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="edit-user-team-title">
-            <div class="w-full max-w-md rounded-shadcn border border-border bg-background shadow-lg">
+            <div class="max-h-[calc(100dvh-1rem)] w-full max-w-md overflow-y-auto rounded-shadcn border border-border bg-background shadow-lg custom-scrollbar sm:max-h-[calc(100dvh-2rem)]">
                 <div class="flex items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
                     <div class="min-w-0">
                         <h3 id="edit-user-team-title" class="text-base font-semibold">Equipes do usuário</h3>

@@ -1,4 +1,4 @@
-<div class="min-h-0 bg-background text-foreground">
+<div x-data class="min-h-0 bg-background text-foreground">
     <main class="mx-auto w-full max-w-7xl px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
         <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -33,7 +33,7 @@
                 <span class="text-xs text-muted-foreground">{{ $categories->total() }} {{ $categories->total() === 1 ? 'categoria cadastrada' : 'categorias cadastradas' }}</span>
             </div>
 
-            <div class="hidden overflow-x-auto sm:block">
+            <div class="hidden overflow-x-auto md:block">
                 <table class="w-full min-w-[38rem] text-left text-sm">
                     <thead class="border-b border-border bg-muted/50 text-xs text-muted-foreground">
                         <tr>
@@ -63,8 +63,15 @@
                                             <i class="ph ph-pencil-simple" aria-hidden="true"></i>
                                             Editar
                                         </button>
-                                        <button type="button" wire:click="delete({{ $category->id }})" wire:confirm="Tem certeza que deseja mover para a lixeira?"
-                                            class="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                        <button type="button" aria-haspopup="dialog"
+                                            x-on:click="$dispatch('confirm-action', {
+                                                title: 'Excluir categoria?',
+                                                message: @js('A categoria “'.$category->name.'” será movida para a lixeira.'),
+                                                label: 'Excluir categoria',
+                                                action: () => $wire.delete({{ $category->id }})
+                                            })"
+                                            wire:loading.attr="disabled" wire:target="delete({{ $category->id }})"
+                                            class="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                                             aria-label="Excluir categoria {{ $category->name }}">
                                             <i class="ph ph-trash" aria-hidden="true"></i>
                                             Excluir
@@ -86,12 +93,26 @@
                     </tbody>
                 </table>
             </div>
-            <div class="divide-y divide-border sm:hidden">
+            <div class="divide-y divide-border md:hidden">
                 @forelse($categories as $category)
                     <article wire:key="category-card-{{ $category->id }}" class="space-y-3 px-4 py-3">
                         <div class="min-w-0"><h2 class="truncate text-sm font-medium">{{ $category->name }}</h2><p class="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{{ $category->description ?: 'Sem descrição informada.' }}</p></div>
                         <span class="inline-flex max-w-full items-center gap-1.5 truncate rounded-md border border-border bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground"><i class="ph ph-users-three shrink-0" aria-hidden="true"></i><span class="truncate">{{ $category->team->name }}</span></span>
-                        <div class="grid grid-cols-2 gap-2"><button type="button" wire:click="edit({{ $category->id }})" class="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-input bg-background text-xs font-medium text-foreground shadow-sm"><i class="ph ph-pencil-simple" aria-hidden="true"></i>Editar</button><button type="button" wire:click="delete({{ $category->id }})" wire:confirm="Tem certeza que deseja mover para a lixeira?" class="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-destructive/30 text-xs font-medium text-destructive"><i class="ph ph-trash" aria-hidden="true"></i>Excluir</button></div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" wire:click="edit({{ $category->id }})" class="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-input bg-background text-xs font-medium text-foreground shadow-sm"><i class="ph ph-pencil-simple" aria-hidden="true"></i>Editar</button>
+                            <button type="button" aria-haspopup="dialog" aria-label="Excluir categoria {{ $category->name }}"
+                                x-on:click="$dispatch('confirm-action', {
+                                    title: 'Excluir categoria?',
+                                    message: @js('A categoria “'.$category->name.'” será movida para a lixeira.'),
+                                    label: 'Excluir categoria',
+                                    action: () => $wire.delete({{ $category->id }})
+                                })"
+                                wire:loading.attr="disabled" wire:target="delete({{ $category->id }})"
+                                class="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-destructive/30 text-xs font-medium text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
+                                <i class="ph ph-trash" aria-hidden="true"></i>
+                                Excluir
+                            </button>
+                        </div>
                     </article>
                 @empty
                     <p class="px-4 py-10 text-center text-sm text-muted-foreground">Nenhuma categoria encontrada.</p>
