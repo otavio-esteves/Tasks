@@ -511,6 +511,26 @@ class TaskLivewireTest extends TestCase
         ]);
     }
 
+    public function test_changing_status_preserves_the_unsaved_form_and_checklist_draft(): void
+    {
+        $team = Team::factory()->create();
+        $user = User::factory()->forTeam($team)->create();
+        $task = Task::factory()->forTeam($team)->withStatus(TaskStatus::Pending)->create(['title' => 'Origem']);
+
+        Livewire::actingAs($user)->test(TaskManager::class, ['team' => $team])
+            ->call('edit', $task->id)
+            ->set('form.title', 'Título em edição')->set('form.newChecklistItem', 'Rascunho')
+            ->call('selectStatus', 'in_progress')
+            ->assertSet('form.currentStatus', 'in_progress')
+            ->assertSet('form.title', 'Título em edição')->assertSet('form.newChecklistItem', 'Rascunho')
+            ->assertNotDispatched('open-task-modal')
+            ->call('save')->assertHasNoErrors();
+
+        $this->assertSame('Título em edição', $task->refresh()->title);
+        $this->assertSame(TaskStatus::InProgress, $task->status);
+        $this->assertSame(['Rascunho'], $task->checklistItems()->pluck('label')->all());
+    }
+
     public function test_can_update_status_via_livewire(): void
     {
         $team = Team::factory()->create();

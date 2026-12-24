@@ -397,10 +397,10 @@ class TaskManager extends Component
             $task = $getTask->handle($this->team->id, $id);
             $this->authorize('update', $task);
 
-            $changeTaskStatus->handle($this->team->id, auth()->id(), $id, TaskStatus::from((string) $validated['status']));
+            $updated = $changeTaskStatus->handle($this->team->id, auth()->id(), $id, TaskStatus::from((string) $validated['status']));
 
-            if ((int) $this->form->taskId === $id) {
-                $this->edit($id, 'details', $getTask);
+            if ($this->form->taskId === $id) {
+                $this->form->currentStatus = $updated->status->value;
             }
 
             $this->dispatch('task-status-updated');
