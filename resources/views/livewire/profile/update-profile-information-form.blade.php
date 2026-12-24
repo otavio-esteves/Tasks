@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Livewire\Volt\Component;
 
@@ -15,6 +16,8 @@ new class extends Component
      */
     public function mount(): void
     {
+        Gate::authorize('manageOwnAccount', User::class);
+
         $this->name = Auth::user()->name;
         $this->email = Auth::user()->email;
     }
@@ -24,6 +27,8 @@ new class extends Component
      */
     public function updateProfileInformation(): void
     {
+        Gate::authorize('manageOwnAccount', User::class);
+
         $user = Auth::user();
 
         $validated = $this->validate([

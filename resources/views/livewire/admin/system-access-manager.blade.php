@@ -10,7 +10,7 @@
         <div class="flex items-start justify-between gap-5">
             <div>
                 <h3 class="text-sm font-semibold">Exigir identificação</h3>
-                <p class="mt-1 text-xs leading-relaxed text-muted-foreground">Quando desativado, visitantes entram pela conta comum escolhida abaixo. A equipe e o histórico dessa conta continuam sendo respeitados.</p>
+                <p class="mt-1 text-xs leading-relaxed text-muted-foreground">Quando desativado, visitantes podem consultar avisos e tarefas da equipe principal da conta escolhida. Edição, relatórios, anexos e documentos exigem login.</p>
             </div>
             <label class="relative inline-flex cursor-pointer items-center">
                 <input type="checkbox" wire:model.live="loginRequired" class="peer sr-only">
@@ -29,7 +29,7 @@
         </div>
 
         <div class="mt-5 flex flex-col items-stretch gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <p class="text-xs text-muted-foreground">Administradores ainda podem entrar por <span class="font-medium text-foreground">/login?admin=1</span>.</p>
+            <p class="text-xs text-muted-foreground">O botão <span class="font-medium text-foreground">Login</span> no menu lateral permite entrar com uma conta individual.</p>
             <button type="submit" class="inline-flex h-9 shrink-0 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90">Salvar acesso</button>
         </div>
     </form>

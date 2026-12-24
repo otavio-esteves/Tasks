@@ -14,14 +14,20 @@ class AuthenticatePublicAccess
 
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->routeIs('login') && $request->boolean('admin')) {
+        if ($request->routeIs('login')) {
             if ($request->session()->pull('public_access_authenticated', false)) {
                 Auth::logout();
             }
 
-            $request->session()->put('public_access_bypass', true);
+            if (! Auth::check()) {
+                $request->session()->put('public_access_bypass', true);
+            }
 
             return $next($request);
+        }
+
+        if ($request->is('/') || $request->routeIs('teams.tasks')) {
+            $request->session()->forget('public_access_bypass');
         }
 
         $publicUser = $this->getPublicAccessUser->handle();
@@ -36,6 +42,10 @@ class AuthenticatePublicAccess
         if (! Auth::check() && ! $request->session()->get('public_access_bypass') && $publicUser !== null) {
             Auth::login($publicUser);
             $request->session()->put('public_access_authenticated', true);
+        }
+
+        if ($request->routeIs('livewire.upload-file')) {
+            abort_unless(Auth::check() && ! $request->session()->get('public_access_authenticated'), 403);
         }
 
         return $next($request);

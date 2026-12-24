@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
@@ -17,6 +19,8 @@ new class extends Component
      */
     public function updatePassword(): void
     {
+        Gate::authorize('manageOwnAccount', User::class);
+
         try {
             $validated = $this->validate([
                 'current_password' => ['required', 'string', 'current_password'],

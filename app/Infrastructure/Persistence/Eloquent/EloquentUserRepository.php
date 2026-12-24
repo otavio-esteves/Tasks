@@ -92,16 +92,39 @@ class EloquentUserRepository implements UserRepository
     public function setAdministrator(User $user, bool $isAdministrator): User
     {
         return DB::transaction(function () use ($user, $isAdministrator): User {
-            User::query()->where('is_admin', true)->lockForUpdate()->get(['id']);
+            $this->lockAdministrators();
+            $user = User::query()->lockForUpdate()->findOrFail($user->id);
 
-            if (! $isAdministrator && $user->isAdmin() && $this->countAdministrators() <= 1) {
-                throw new LastAdministratorRequired;
+            if (! $isAdministrator) {
+                $this->ensureAnotherAdministratorRemains($user);
             }
 
             $user->forceFill(['is_admin' => $isAdministrator])->save();
 
             return $user->refresh();
         });
+    }
+
+    public function deleteAccount(int $userId): void
+    {
+        DB::transaction(function () use ($userId): void {
+            $this->lockAdministrators();
+            $user = User::query()->lockForUpdate()->findOrFail($userId);
+            $this->ensureAnotherAdministratorRemains($user);
+            $user->delete();
+        });
+    }
+
+    private function lockAdministrators(): void
+    {
+        User::query()->where('is_admin', true)->orderBy('id')->lockForUpdate()->get(['id']);
+    }
+
+    private function ensureAnotherAdministratorRemains(User $user): void
+    {
+        if ($user->isAdmin() && $this->countAdministrators() <= 1) {
+            throw new LastAdministratorRequired;
+        }
     }
 
     public function setTeams(User $user, array $teamIds, int $actorId): User

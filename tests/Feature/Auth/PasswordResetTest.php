@@ -2,8 +2,12 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Application\System\Data\SystemAccessData;
+use App\Application\System\UpdateSystemAccess;
+use App\Models\Team;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Livewire\Volt\Volt;
 use Tests\TestCase;
@@ -46,5 +50,25 @@ class PasswordResetTest extends TestCase
             ->call('resetPassword')
             ->assertRedirect('/login')
             ->assertHasNoErrors();
+    }
+
+    public function test_password_reset_is_disabled_for_the_public_account(): void
+    {
+        $visitor = User::factory()->forTeam(Team::factory()->create())->create();
+        $token = Password::createToken($visitor);
+        app(UpdateSystemAccess::class)->handle(new SystemAccessData(
+            loginRequired: false,
+            publicUserId: $visitor->id,
+        ));
+
+        $this->get(route('login'))->assertOk();
+        Volt::test('pages.auth.reset-password', ['token' => $token])
+            ->set('email', $visitor->email)
+            ->set('password', 'different-password')
+            ->set('password_confirmation', 'different-password')
+            ->call('resetPassword')
+            ->assertForbidden();
+
+        $this->assertTrue(Hash::check('password', $visitor->refresh()->password));
     }
 }

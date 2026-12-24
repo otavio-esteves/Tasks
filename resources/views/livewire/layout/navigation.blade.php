@@ -17,6 +17,10 @@ new class extends Component
 }; ?>
 
 <nav x-data="{ open: false }" class="border-b border-border bg-background text-foreground">
+    @php
+        $showProfileLink = ! auth()->user()->isAdmin() && auth()->user()->can('manageOwnAccount', \App\Models\User::class);
+    @endphp
+
     <div class="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <div class="flex items-center gap-6">
             <a href="{{ url('/') }}" wire:navigate class="flex items-center gap-3">
@@ -44,13 +48,13 @@ new class extends Component
         </div>
 
         <div class="hidden items-center gap-3 sm:flex">
-            @unless (auth()->user()->isAdmin())
+            @if ($showProfileLink)
                 <a href="{{ route('profile') }}"
                     wire:navigate
                     class="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground">
                     Perfil
                 </a>
-            @endunless
+            @endif
 
             <div class="flex items-center gap-3 rounded-md border border-border bg-muted/50 px-3 py-2">
                 <div x-data="{{ json_encode(['name' => auth()->user()->name]) }}" x-text="name" x-on:profile-updated.window="name = $event.detail.name" class="text-sm font-medium text-foreground"></div>
@@ -87,13 +91,13 @@ new class extends Component
                 </a>
             @endif
 
-            @unless (auth()->user()->isAdmin())
+            @if ($showProfileLink)
                 <a href="{{ route('profile') }}"
                     wire:navigate
                     class="block rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground">
                     Perfil
                 </a>
-            @endunless
+            @endif
         </div>
 
         <div class="mt-4 rounded-md border border-border bg-muted/50 p-3">

@@ -30,6 +30,8 @@ interface UserRepository
 
     public function setAdministrator(User $user, bool $isAdministrator): User;
 
+    public function deleteAccount(int $userId): void;
+
     /** @param list<int> $teamIds */
     public function setTeams(User $user, array $teamIds, int $actorId): User;
 }

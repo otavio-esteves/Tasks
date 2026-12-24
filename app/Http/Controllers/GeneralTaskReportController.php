@@ -18,7 +18,7 @@ class GeneralTaskReportController extends Controller
         GetGeneralTaskReport $getGeneralTaskReport,
         ListTeamUsers $listTeamUsers,
     ) {
-        Gate::authorize('viewAny', [Task::class, $team]);
+        Gate::authorize('viewReport', [Task::class, $team]);
 
         $validated = $request->validate([
             'assignee_id' => ['nullable', 'integer', 'exists:users,id'],

@@ -1,7 +1,11 @@
 <?php
 
+use App\Application\Users\DeleteOwnAccount;
+use App\Domain\Users\Exceptions\LastAdministratorRequired;
 use App\Livewire\Actions\Logout;
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Volt\Component;
 
 new class extends Component
@@ -11,14 +15,24 @@ new class extends Component
     /**
      * Delete the currently authenticated user.
      */
-    public function deleteUser(Logout $logout): void
+    public function deleteUser(Logout $logout, DeleteOwnAccount $deleteOwnAccount): void
     {
+        Gate::authorize('manageOwnAccount', User::class);
+
         $this->validate([
             'password' => ['required', 'string', 'current_password'],
         ]);
 
-        tap(Auth::user(), $logout(...))->delete();
+        try {
+            $deleteOwnAccount->handle((int) Auth::id());
+        } catch (LastAdministratorRequired $exception) {
+            $this->reset('password');
+            $this->addError('password', $exception->getMessage());
 
+            return;
+        }
+
+        $logout();
         $this->redirect('/', navigate: true);
     }
 }; ?>

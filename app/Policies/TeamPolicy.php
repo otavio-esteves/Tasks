@@ -14,6 +14,10 @@ class TeamPolicy
 
     public function view(User $user, Team $team): bool
     {
+        if (session()->get('public_access_authenticated')) {
+            return $user->team_id === $team->id;
+        }
+
         return $user->isAdmin() || $user->belongsToTeam($team->id);
     }
 

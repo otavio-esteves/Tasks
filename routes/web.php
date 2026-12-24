@@ -25,7 +25,9 @@ Route::get('/', function (ResolveUserHomeRoute $resolveUserHomeRoute) {
 });
 
 Route::middleware('auth')->group(function () {
-    Route::view('profile', 'profile')->name('profile');
+    Route::view('profile', 'profile')
+        ->can('manageOwnAccount', User::class)
+        ->name('profile');
 
     Route::view('/aguardando-acesso', 'auth.pending-access')->name('access.pending');
 
