@@ -9,7 +9,9 @@ use App\Models\Category;
 use App\Models\Task;
 use App\Models\Team;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -156,7 +158,7 @@ class TaskListingTest extends TestCase
         ], 10);
 
         $this->assertSame(1, $listing->summary['total']);
-        $this->assertSame(1, $listing->summary['urgent']);
+        $this->assertSame(0, $listing->summary['urgent']);
         $this->assertSame(1, $listing->summary['completed']);
         $this->assertSame('Poste concluido', $listing->tasks->items()[0]->title);
     }
@@ -299,6 +301,92 @@ class TaskListingTest extends TestCase
             ->assertSet('filterStatus', '')
             ->assertSet('filterUrgent', '')
             ->assertSet('quickFilter', 'total');
+    }
+
+    public function test_task_listing_uses_one_aggregate_for_summary_and_pagination(): void
+    {
+        $team = Team::factory()->create();
+        Task::factory()->forTeam($team)->count(3)->create();
+        DB::enableQueryLog();
+        $listing = app(ListTasks::class)->handle($team->id, perPage: 2, includePeriods: false);
+        $queries = DB::getQueryLog();
+        DB::disableQueryLog();
+
+        $aggregates = array_filter($queries, fn ($query) => str_contains($query['query'], 'COUNT(*) AS total'));
+        $this->assertCount(1, $aggregates);
+        $this->assertSame(3, $listing->tasks->total());
+        $this->assertSame(3, $listing->summary['total']);
+        $this->assertCount(2, $listing->tasks);
+    }
+
+    public function test_urgent_summary_matches_the_quick_filter_for_single_and_multiple_statuses(): void
+    {
+        $team = Team::factory()->create();
+        $category = Category::factory()->for($team)->create();
+        foreach (TaskStatus::cases() as $status) {
+            Task::factory()->forCategory($category)->withStatus($status)->urgent()->create();
+        }
+
+        foreach ([['completed'], ['pending', 'completed'], ['pending', 'in_progress', 'completed']] as $statuses) {
+            $listing = app(ListTasks::class)->handle($team->id, '', ['statuses' => $statuses, 'quick_filter' => 'urgent']);
+            $this->assertSame($listing->tasks->total(), $listing->summary['urgent']);
+            $this->assertSame(count($statuses) - 1, $listing->summary['urgent']);
+        }
+    }
+
+    public function test_indicators_show_the_active_multiple_statuses_after_panel_navigation(): void
+    {
+        $team = Team::factory()->create();
+        $user = User::factory()->forTeam($team)->create();
+        foreach (TaskStatus::cases() as $status) {
+            Task::factory()->forTeam($team)->withStatus($status)->create();
+        }
+
+        Livewire::actingAs($user)->test(TaskManager::class, ['team' => $team])
+            ->call('toggleFilterStatus', 'pending')->call('toggleFilterStatus', 'in_progress')
+            ->call('selectPanel', 'indicators')
+            ->assertSeeHtml('id="indicator-status-filter"')
+            ->assertSee('Pendente, Em andamento')
+            ->assertViewHas('summary', fn ($summary) => $summary['total'] === 2)
+            ->call('toggleFilterStatus', 'pending')
+            ->call('selectPanel', 'tasks')
+            ->assertSet('filterStatuses', ['in_progress'])
+            ->assertViewHas('summary', fn ($summary) => $summary['total'] === 1);
+    }
+
+    public function test_weekly_indicators_use_iso_mondays_across_locales_and_years(): void
+    {
+        $team = Team::factory()->create();
+        $category = Category::factory()->for($team)->create();
+        foreach (['2026-12-28', '2027-01-03', '2027-01-04'] as $date) {
+            Task::factory()->forCategory($category)->create(['start_date' => $date, 'due_date' => null]);
+        }
+
+        foreach (['pt_BR', 'en'] as $locale) {
+            app()->setLocale($locale);
+            $periods = app(ListTasks::class)->handle($team->id, '', [
+                'indicator_start_date' => '2026-12-28', 'indicator_end_date' => '2027-01-04', 'indicator_grouping' => 'weekly',
+            ])->monthlyTasks;
+
+            $this->assertSame(['2026-12-28', '2027-01-04'], array_column($periods, 'date'));
+            $this->assertSame(['Sem. 53', 'Sem. 1'], array_column($periods, 'label'));
+            $this->assertSame([2, 1], array_column($periods, 'value'));
+
+            $start = CarbonImmutable::parse('2026-12-28');
+            $filters = [
+                'indicator_start_date' => $start->toDateString(),
+                'indicator_end_date' => $start->addWeeks(366)->subDay()->toDateString(),
+                'indicator_grouping' => 'weekly',
+            ];
+            $this->assertCount(366, app(ListTasks::class)->handle($team->id, '', $filters)->monthlyTasks);
+            $filters['indicator_end_date'] = $start->addWeeks(366)->toDateString();
+            try {
+                app(ListTasks::class)->handle($team->id, '', $filters);
+                $this->fail('O intervalo de 367 semanas deve ser recusado.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertStringContainsString('366', $exception->getMessage());
+            }
+        }
     }
 
     public function test_task_listing_provides_monthly_counts_for_started_tasks(): void

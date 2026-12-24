@@ -853,8 +853,10 @@
                         <x-system-select model="filterCategoryId" :value="$filterCategoryId" :options="$categories->pluck('name', 'id')->all()" placeholder="Todas" icon="tag" />
                     </div>
                     <div class="min-w-40">
-                        <label class="mb-1 block text-[11px] font-medium text-muted-foreground">Status</label>
-                        <x-system-select model="filterStatus" :value="$filterStatus" :options="collect($statusOptions)->mapWithKeys(fn ($status) => [$status->value => $status->label()])->all()" placeholder="Todos" icon="clock" />
+                        <label for="indicator-status-filter" class="mb-1 block text-[11px] font-medium text-muted-foreground">Status</label>
+                        <x-system-select id="indicator-status-filter" model="filterStatus" :value="$filterStatuses"
+                            :options="collect($statusOptions)->mapWithKeys(fn ($status) => [$status->value => $status->label()])->all()"
+                            placeholder="Todos" icon="clock" toggle-action="toggleFilterStatus" />
                     </div>
                     <div class="min-w-40">
                         <label class="mb-1 block text-[11px] font-medium text-muted-foreground">Urgência</label>

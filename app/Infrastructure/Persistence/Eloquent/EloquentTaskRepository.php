@@ -332,6 +332,7 @@ class EloquentTaskRepository implements TaskRepository
             ->when($statuses !== [], fn ($query) => $query->whereIn('status', $statuses))
             ->when($urgent !== null, fn ($query) => $query->where('is_urgent', (bool) $urgent));
 
+        $summary = $this->summarize($baseQuery, $today);
         $listQuery = clone $baseQuery;
 
         $listQuery->when($quickFilter === 'urgent', fn ($query) => $query
@@ -349,22 +350,7 @@ class EloquentTaskRepository implements TaskRepository
             ])
             ->orderBy('created_at', 'desc')
             ->orderBy('id', 'desc')
-            ->paginate($perPage);
-
-        $summaryBase = clone $baseQuery;
-        if ($statuses !== [TaskStatus::Completed->value]) {
-            $summaryBase->where('status', '!=', TaskStatus::Completed->value);
-        }
-
-        $summary = [
-            'total' => $quickFilter === null ? $tasks->total() : (clone $baseQuery)->toBase()->count(),
-            'urgent' => (clone $summaryBase)->where('is_urgent', true)->toBase()->count(),
-            'overdue' => (clone $summaryBase)
-                ->overdue($today)
-                ->toBase()->count(),
-            'in_progress' => (clone $summaryBase)->where('status', TaskStatus::InProgress->value)->toBase()->count(),
-            'completed' => (clone $baseQuery)->where('status', TaskStatus::Completed->value)->toBase()->count(),
-        ];
+            ->paginate($perPage, total: $quickFilter === null ? $summary['total'] : null);
 
         return new TaskListResult(
             $tasks,
@@ -447,24 +433,9 @@ class EloquentTaskRepository implements TaskRepository
                 $query->whereDate('start_date', '<=', $endDate)->orWhereNull('start_date');
             }));
 
-        $totals = (clone $query)->toBase()->selectRaw(
-            'COUNT(*) AS total, '
-            .'SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS pending, '
-            .'SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS in_progress, '
-            .'SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS completed, '
-            .'SUM(CASE WHEN is_urgent = true AND status != ? THEN 1 ELSE 0 END) AS urgent, '
-            .'SUM(CASE WHEN due_date < ? AND status != ? THEN 1 ELSE 0 END) AS overdue',
-            [
-                TaskStatus::Pending->value,
-                TaskStatus::InProgress->value,
-                TaskStatus::Completed->value,
-                TaskStatus::Completed->value,
-                Carbon::today()->toDateString(),
-                TaskStatus::Completed->value,
-            ],
-        )->first();
+        $summary = $this->summarize($query, Carbon::today()->toDateString());
 
-        if ((int) $totals->total > TaskReportTooLarge::MAX_TASKS) {
+        if ($summary['total'] > TaskReportTooLarge::MAX_TASKS) {
             throw new TaskReportTooLarge;
         }
 
@@ -482,14 +453,39 @@ class EloquentTaskRepository implements TaskRepository
             throw new TaskReportTooLarge;
         }
 
-        return new TaskReportResult($tasks, [
+        return new TaskReportResult($tasks, $summary);
+    }
+
+    /** @param Builder<Task> $query
+     * @return array{total:int,pending:int,in_progress:int,completed:int,urgent:int,overdue:int}
+     */
+    private function summarize(Builder $query, string $today): array
+    {
+        $totals = (clone $query)->toBase()->selectRaw(
+            'COUNT(*) AS total, '
+            .'SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS pending, '
+            .'SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS in_progress, '
+            .'SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS completed, '
+            .'SUM(CASE WHEN is_urgent = true AND status != ? THEN 1 ELSE 0 END) AS urgent, '
+            .'SUM(CASE WHEN due_date < ? AND status != ? THEN 1 ELSE 0 END) AS overdue',
+            [
+                TaskStatus::Pending->value,
+                TaskStatus::InProgress->value,
+                TaskStatus::Completed->value,
+                TaskStatus::Completed->value,
+                $today,
+                TaskStatus::Completed->value,
+            ],
+        )->first();
+
+        return [
             'total' => (int) $totals->total,
             'pending' => (int) $totals->pending,
             'in_progress' => (int) $totals->in_progress,
             'completed' => (int) $totals->completed,
             'urgent' => (int) $totals->urgent,
             'overdue' => (int) $totals->overdue,
-        ]);
+        ];
     }
 
     /** @return list<array{label:string,date:string,value:int,in_progress:int,completion_percentage:float|null}> */
@@ -521,7 +517,7 @@ class EloquentTaskRepository implements TaskRepository
 
         $cursor = match ($grouping) {
             'daily' => $start->startOfDay(),
-            'weekly' => $start->startOfWeek(),
+            'weekly' => $start->startOfWeek(CarbonInterface::MONDAY),
             'monthly' => $start->startOfMonth(),
             default => $start->startOfYear(),
         };

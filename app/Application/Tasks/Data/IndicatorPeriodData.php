@@ -3,6 +3,7 @@
 namespace App\Application\Tasks\Data;
 
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use InvalidArgumentException;
 
 final readonly class IndicatorPeriodData
@@ -31,7 +32,7 @@ final readonly class IndicatorPeriodData
 
         $cursor = match ($grouping) {
             'daily' => $start->startOfDay(),
-            'weekly' => $start->startOfWeek(),
+            'weekly' => $start->startOfWeek(CarbonInterface::MONDAY),
             'monthly' => $start->startOfMonth(),
             'yearly' => $start->startOfYear(),
         };
