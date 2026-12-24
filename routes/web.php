@@ -3,6 +3,8 @@
 use App\Application\Auth\ResolveUserHomeRoute;
 use App\Http\Controllers\GeneralTaskReportController;
 use App\Http\Controllers\TaskAttachmentDownloadController;
+use App\Http\Controllers\TeamDocumentArchiveController;
+use App\Http\Controllers\TeamDocumentDownloadController;
 use App\Livewire\Admin\CategoryManager;
 use App\Livewire\Admin\TeamManager;
 use App\Livewire\Team\TaskManager;
@@ -52,6 +54,14 @@ Route::middleware('auth')->group(function () {
     Route::get('/equipes/{team}/tarefas/{task}/anexos/{attachment}', TaskAttachmentDownloadController::class)
         ->can('view', 'team')
         ->name('teams.tasks.attachments.download');
+
+    Route::get('/equipes/{team}/documentos/{document}/baixar', TeamDocumentDownloadController::class)
+        ->whereNumber('document')
+        ->name('teams.documents.download');
+
+    Route::get('/equipes/{team}/documentos/baixar-todos/{folder?}', TeamDocumentArchiveController::class)
+        ->whereNumber('folder')
+        ->name('teams.documents.download-all');
 
     // Keep existing bookmarks usable during the transition to Tasks.
     Route::get('/admin/secretarias', fn () => redirect()->route('admin.teams'))

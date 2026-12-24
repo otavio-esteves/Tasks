@@ -3,7 +3,6 @@
 namespace App\Application\Teams;
 
 use App\Application\Teams\Contracts\TeamRepository;
-use App\Domain\Teams\Exceptions\TeamHasActiveDependencies;
 
 class DeleteTeam
 {
@@ -15,10 +14,6 @@ class DeleteTeam
     public function handle(int $teamId): void
     {
         $team = $this->getTeam->handle($teamId);
-
-        if ($this->teams->hasActiveDependencies($team)) {
-            throw new TeamHasActiveDependencies;
-        }
 
         $this->teams->delete($team);
     }

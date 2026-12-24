@@ -105,7 +105,7 @@ class TeamManagerTest extends TestCase
         Livewire::actingAs($admin)
             ->test(TeamManager::class)
             ->call('delete', $team->id)
-            ->assertSee('A equipe possui usuarios, categorias ou tarefas ativas e nao pode ser removida.');
+            ->assertSee('A equipe possui usuários, categorias, tarefas, pastas ou documentos e não pode ser removida.');
 
         $this->assertNotSoftDeleted($team);
 
@@ -127,7 +127,7 @@ class TeamManagerTest extends TestCase
         Livewire::actingAs($admin)
             ->test(TeamManager::class)
             ->call('delete', $secondaryTeam->id)
-            ->assertSee('A equipe possui usuarios, categorias ou tarefas ativas e nao pode ser removida.');
+            ->assertSee('A equipe possui usuários, categorias, tarefas, pastas ou documentos e não pode ser removida.');
 
         $this->assertNotSoftDeleted($secondaryTeam);
     }
@@ -141,7 +141,7 @@ class TeamManagerTest extends TestCase
         Livewire::actingAs($admin)
             ->test(TeamManager::class)
             ->call('delete', $team->id)
-            ->assertSee('A equipe possui usuarios, categorias ou tarefas ativas e nao pode ser removida.');
+            ->assertSee('A equipe possui usuários, categorias, tarefas, pastas ou documentos e não pode ser removida.');
 
         $this->assertNotSoftDeleted($team);
     }
@@ -156,7 +156,7 @@ class TeamManagerTest extends TestCase
         Livewire::actingAs($admin)
             ->test(TeamManager::class)
             ->call('delete', $team->id)
-            ->assertSee('A equipe possui usuarios, categorias ou tarefas ativas e nao pode ser removida.');
+            ->assertSee('A equipe possui usuários, categorias, tarefas, pastas ou documentos e não pode ser removida.');
 
         $this->assertNotSoftDeleted($team);
     }

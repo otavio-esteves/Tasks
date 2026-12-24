@@ -4,12 +4,17 @@ namespace App\Infrastructure\Persistence\Eloquent;
 
 use App\Application\Teams\Contracts\TeamRepository;
 use App\Application\Teams\Data\TeamMutationData;
+use App\Domain\Teams\Exceptions\TeamHasActiveDependencies;
+use App\Domain\Teams\Exceptions\TeamNotFound;
 use App\Models\Category;
+use App\Models\DocumentFolder;
 use App\Models\Task;
 use App\Models\Team;
+use App\Models\TeamDocument;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class EloquentTeamRepository implements TeamRepository
 {
@@ -44,14 +49,16 @@ class EloquentTeamRepository implements TeamRepository
             ->exists();
     }
 
-    public function hasActiveDependencies(Team $team): bool
+    private function hasActiveDependencies(Team $team): bool
     {
         return User::query()
             ->where(fn ($query) => $query->where('team_id', $team->id)
                 ->orWhereHas('additionalTeams', fn ($teams) => $teams->whereKey($team->id)))
             ->exists()
             || Category::query()->where('team_id', $team->id)->exists()
-            || Task::query()->where('team_id', $team->id)->exists();
+            || Task::query()->where('team_id', $team->id)->exists()
+            || DocumentFolder::query()->where('team_id', $team->id)->exists()
+            || TeamDocument::query()->where('team_id', $team->id)->exists();
     }
 
     public function save(?Team $team, TeamMutationData $data, string $slug): Team
@@ -68,6 +75,13 @@ class EloquentTeamRepository implements TeamRepository
 
     public function delete(Team $team): void
     {
-        $team->delete();
+        DB::transaction(function () use ($team): void {
+            $team = Team::query()->lockForUpdate()->find($team->id) ?? throw new TeamNotFound;
+            if ($this->hasActiveDependencies($team)) {
+                throw new TeamHasActiveDependencies;
+            }
+
+            $team->delete();
+        });
     }
 }
