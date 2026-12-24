@@ -3,6 +3,7 @@
 namespace Tests\Feature\Tasks;
 
 use App\Application\Tasks\ChangeTaskStatus;
+use App\Application\Tasks\Contracts\TaskRepository;
 use App\Application\Tasks\CreateTask;
 use App\Application\Tasks\Data\CreateTaskData;
 use App\Application\Tasks\Data\UpdateTaskData;
@@ -519,6 +520,26 @@ class TaskDomainTest extends TestCase
         $this->assertSame('Status alterado de Pendente para Em andamento.', $history->description);
         $this->assertSame('pending', $history->metadata['status']['from']);
         $this->assertSame('in_progress', $history->metadata['status']['to']);
+    }
+
+    public function test_status_history_uses_the_locked_state_and_ignores_repeated_requests(): void
+    {
+        $team = Team::factory()->create();
+        $user = User::factory()->forTeam($team)->create();
+        $task = Task::factory()->forTeam($team)->withStatus(TaskStatus::Pending)->create();
+        $repository = app(TaskRepository::class);
+        $first = $repository->findByIdForTeam($team->id, $task->id);
+        $second = $repository->findByIdForTeam($team->id, $task->id);
+
+        $repository->changeStatus($first, $user->id, TaskStatus::InProgress);
+        $repository->changeStatus($second, $user->id, TaskStatus::Completed);
+        $repository->changeStatus($second, $user->id, TaskStatus::Completed);
+
+        $this->assertSame(TaskStatus::Completed, $task->refresh()->status);
+        $this->assertSame([
+            ['from' => 'pending', 'to' => 'in_progress'],
+            ['from' => 'in_progress', 'to' => 'completed'],
+        ], $task->histories()->reorder()->orderBy('id')->get()->pluck('metadata.status')->all());
     }
 
     public function test_change_task_status_does_not_update_or_add_history_when_status_is_unchanged(): void

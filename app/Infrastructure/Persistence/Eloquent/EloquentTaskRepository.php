@@ -286,7 +286,12 @@ class EloquentTaskRepository implements TaskRepository
     public function changeStatus(Task $task, int $userId, TaskStatus $status): Task
     {
         return DB::transaction(function () use ($task, $userId, $status): Task {
+            $task = $this->lockTask($task);
             $oldStatus = $task->status;
+            if ($oldStatus === $status) {
+                return $task;
+            }
+
             $task->changeStatus($status);
             $task->histories()->create([
                 'description' => "Status alterado de {$oldStatus->label()} para {$status->label()}.",
