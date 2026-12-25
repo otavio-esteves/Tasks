@@ -9,8 +9,8 @@ class SaveAnnouncement
 {
     public function __construct(private readonly AnnouncementRepository $announcements) {}
 
-    public function handle(?int $id, AnnouncementData $data): bool
+    public function handle(?int $id, AnnouncementData $data, ?AnnouncementData $original = null): bool
     {
-        return $this->announcements->save($id, $data);
+        return $this->announcements->save($id, $data, $original);
     }
 }

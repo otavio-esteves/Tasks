@@ -8,6 +8,7 @@ use App\Application\Announcements\Queries\GetAnnouncement;
 use App\Application\Announcements\Queries\ListAnnouncements;
 use App\Application\Announcements\SaveAnnouncement;
 use App\Application\Tasks\Queries\ListOverdueTasks;
+use App\Domain\Announcements\Exceptions\AnnouncementEditConflict;
 use App\Models\Announcement;
 use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -24,6 +25,10 @@ class AnnouncementBoard extends Component
 
     #[Locked]
     public ?int $editingId = null;
+
+    /** @var array{title:string,body:string}|null */
+    #[Locked]
+    public ?array $original = null;
 
     #[Locked]
     public bool $composing = false;
@@ -65,6 +70,7 @@ class AnnouncementBoard extends Component
         $this->editingId = $announcement->id;
         $this->title = $announcement->title;
         $this->body = $announcement->body;
+        $this->original = ['title' => $this->title, 'body' => $this->body];
         $this->composing = true;
     }
 
@@ -89,7 +95,19 @@ class AnnouncementBoard extends Component
             ],
         );
 
-        if (! $saveAnnouncement->handle($this->editingId, new AnnouncementData($this->title, $this->body))) {
+        try {
+            $saved = $saveAnnouncement->handle(
+                $this->editingId,
+                new AnnouncementData($this->title, $this->body),
+                $this->original === null ? null : new AnnouncementData(...$this->original),
+            );
+        } catch (AnnouncementEditConflict $e) {
+            $this->addError('announcement', $e->getMessage());
+
+            return;
+        }
+
+        if (! $saved) {
             $this->addError('announcement', 'Este aviso já foi excluído.');
 
             return;
@@ -141,15 +159,22 @@ class AnnouncementBoard extends Component
         /** @var User $user */
         $user = auth()->user();
 
+        $primaryTeamOnly = (bool) session()->get('public_access_authenticated');
+        $overdueTasks = $listOverdueTasks->handle($user, primaryTeamOnly: $primaryTeamOnly);
+        if ($overdueTasks->currentPage() > $overdueTasks->lastPage()) {
+            $this->setPage($overdueTasks->lastPage(), 'overduePage');
+            $overdueTasks = $listOverdueTasks->handle($user, primaryTeamOnly: $primaryTeamOnly);
+        }
+
         return view('livewire.announcement-board', [
             'announcements' => $listAnnouncements->handle(10, 'announcementsPage'),
-            'overdueTasks' => $listOverdueTasks->handle($user, primaryTeamOnly: (bool) session()->get('public_access_authenticated')),
+            'overdueTasks' => $overdueTasks,
         ]);
     }
 
     private function resetEditor(): void
     {
-        $this->reset('editingId', 'composing', 'title', 'body');
+        $this->reset('editingId', 'original', 'composing', 'title', 'body');
         $this->resetValidation();
     }
 }

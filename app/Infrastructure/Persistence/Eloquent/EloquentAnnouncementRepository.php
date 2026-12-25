@@ -6,6 +6,7 @@ use App\Application\Announcements\Contracts\AnnouncementRepository;
 use App\Application\Announcements\Data\AnnouncementData;
 use App\Models\Announcement;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 
 class EloquentAnnouncementRepository implements AnnouncementRepository
 {
@@ -24,15 +25,24 @@ class EloquentAnnouncementRepository implements AnnouncementRepository
         return Announcement::query()->findOrFail($id);
     }
 
-    public function save(?int $id, AnnouncementData $data): bool
+    public function save(?int $id, AnnouncementData $data, ?AnnouncementData $original = null): bool
     {
-        $attributes = ['title' => $data->title, 'body' => $data->body];
-
         if ($id === null) {
-            return Announcement::query()->create($attributes)->exists;
+            return Announcement::query()->create(['title' => $data->title, 'body' => $data->body])->exists;
         }
 
-        return Announcement::query()->whereKey($id)->update($attributes) > 0;
+        return DB::transaction(function () use ($id, $data, $original): bool {
+            $notice = Announcement::query()->lockForUpdate()->find($id);
+            if ($notice === null) {
+                return false;
+            }
+
+            if ($original !== null) {
+                $data = $data->mergeChanges($original, new AnnouncementData($notice->title, $notice->body));
+            }
+
+            return $notice->update(['title' => $data->title, 'body' => $data->body]);
+        });
     }
 
     public function delete(int $id): bool

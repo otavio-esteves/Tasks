@@ -21,6 +21,52 @@ class AnnouncementBoardTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_two_administrators_merge_independent_changes_and_keep_a_conflicting_draft(): void
+    {
+        $notice = Announcement::create(['title' => 'Inicial', 'body' => 'Mensagem']);
+        $first = Livewire::actingAs(User::factory()->admin()->create())->test(AnnouncementBoard::class)->call('edit', $notice->id);
+        $second = Livewire::actingAs(User::factory()->admin()->create())->test(AnnouncementBoard::class)->call('edit', $notice->id);
+
+        $first->set('title', 'Novo título')->call('save')->assertHasNoErrors();
+        $second->set('body', 'Nova mensagem')->call('save')->assertHasNoErrors();
+        $this->assertSame('Novo título', $notice->refresh()->title);
+        $this->assertSame('Nova mensagem', $notice->body);
+
+        $first->call('edit', $notice->id);
+        $second->call('edit', $notice->id);
+        $first->set('body', 'Primeira versão')->call('save')->assertHasNoErrors();
+        $second->set('body', 'Segunda versão')->call('save')
+            ->assertHasErrors('announcement')->assertSet('composing', true)->assertSet('body', 'Segunda versão');
+        $this->assertSame('Primeira versão', $notice->refresh()->body);
+
+        $first->call('delete', $notice->id);
+        $second->call('save')->assertSee('Este aviso já foi excluído.')->assertSet('body', 'Segunda versão');
+        $this->assertSoftDeleted($notice);
+    }
+
+    public function test_overdue_page_returns_to_the_last_valid_page_without_resetting_notices(): void
+    {
+        $team = Team::factory()->create();
+        $user = User::factory()->forTeam($team)->create();
+        $category = Category::factory()->for($team)->create();
+        $tasks = Task::factory()->forCategory($category)->withStatus(TaskStatus::Pending)->count(11)
+            ->create(['due_date' => today()->subDay()]);
+        foreach (range(1, 11) as $index) {
+            Announcement::create(['title' => "Comunicado {$index}", 'body' => 'Mensagem']);
+        }
+
+        $board = Livewire::actingAs($user)->test(AnnouncementBoard::class)
+            ->call('gotoPage', 2, 'announcementsPage')->call('gotoPage', 2, 'overduePage')
+            ->assertSee($tasks->first()->title);
+        Livewire::test(TaskManager::class, ['team' => $team])->call('updateStatus', $tasks->first()->id, 'completed');
+        $board->dispatch('task-status-updated')->assertSet('paginators.overduePage', 1)
+            ->assertSet('paginators.announcementsPage', 2)->assertSee('10 tarefas')
+            ->assertSee($tasks->last()->title)->assertDontSee('Nenhuma tarefa em atraso.');
+
+        Task::query()->update(['due_date' => today()]);
+        $board->call('$refresh')->assertSee('Nenhuma tarefa em atraso.')->assertSet('paginators.announcementsPage', 2);
+    }
+
     public function test_overdue_alerts_follow_the_due_date_status_and_team_permissions(): void
     {
         $primary = Team::factory()->create();

@@ -14,7 +14,7 @@ interface AnnouncementRepository
 
     public function get(int $id): Announcement;
 
-    public function save(?int $id, AnnouncementData $data): bool;
+    public function save(?int $id, AnnouncementData $data, ?AnnouncementData $original = null): bool;
 
     public function delete(int $id): bool;
 }
