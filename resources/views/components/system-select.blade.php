@@ -20,9 +20,7 @@
 @endphp
 
 <div class="relative" x-data="{ open: false }" x-on:click.outside="open = false"
-    @if ($multiple)
-        x-on:keydown.escape="if (open) { $event.stopPropagation(); open = false; $refs.trigger.focus() }"
-    @endif>
+    x-on:keydown.escape="if (open) { $event.preventDefault(); $event.stopPropagation(); open = false; $refs.trigger.focus() }">
     <button type="button" data-field x-ref="trigger" x-on:click="open = !open" x-bind:aria-expanded="open" @disabled($disabled)
         {{ $attributes->class(['flex h-9 w-full items-center gap-2 rounded-md border border-input bg-muted/50 px-3 text-left text-sm shadow-sm outline-none transition-colors hover:bg-accent/50 disabled:cursor-not-allowed disabled:opacity-50']) }}>
         @if ($icon)
@@ -34,7 +32,7 @@
     </button>
 
     <div x-show="open" x-cloak x-transition.opacity.scale.98.origin.top.duration.180ms data-select-options
-        class="absolute z-50 mt-1 max-h-56 w-full overflow-y-auto rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md custom-scrollbar">
+        class="absolute z-50 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md custom-scrollbar">
         @if ($clearable)
             <button type="button"
                 @if ($deferred)

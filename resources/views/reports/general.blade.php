@@ -8,18 +8,18 @@
         :root { color-scheme: light; font-family: Arial, sans-serif; color: #18181b; background: #f4f4f5; }
         * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
         body { margin: 0; padding: 28px; }
-        .page { width: min(1120px, 100%); margin: 0 auto; padding: 28px; border: 1px solid #e4e4e7; border-radius: 8px; background: #fff; }
+        .page { width: min(1120px, 100%); margin: 0 auto; padding: 28px; border: 1px solid #e4e4e7; border-radius: 0.8125rem; background: #fff; }
         .toolbar { display: flex; justify-content: flex-end; width: min(1120px, 100%); margin: 0 auto 12px; }
-        .button { border: 0; border-radius: 6px; padding: 9px 14px; color: #fff; background: #18181b; font-size: 13px; font-weight: 600; cursor: pointer; }
+        .button { border: 0; border-radius: 0.5rem; padding: 9px 14px; color: #fff; background: #18181b; font-size: 13px; font-weight: 600; cursor: pointer; }
         header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding-bottom: 20px; border-bottom: 1px solid #e4e4e7; }
         h1 { margin: 0; font-size: 22px; } h2 { margin: 0; font-size: 14px; } p { margin: 5px 0 0; }
         .muted { color: #71717a; font-size: 12px; }
-        .filters { margin-top: 16px; padding: 12px; border: 1px solid #e4e4e7; border-radius: 6px; background: #fafafa; font-size: 12px; }
+        .filters { margin-top: 16px; padding: 12px; border: 1px solid #e4e4e7; border-radius: 0.8125rem; background: #fafafa; font-size: 12px; }
         .summary { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-top: 16px; }
-        .metric { padding: 12px; border: 1px solid #e4e4e7; border-radius: 6px; }
+        .metric { padding: 12px; border: 1px solid #e4e4e7; border-radius: 0.8125rem; }
         .metric span { display: block; color: #71717a; font-size: 10px; text-transform: uppercase; }
         .metric strong { display: block; margin-top: 7px; font-size: 20px; }
-        .chart { display: grid; gap: 8px; margin-top: 16px; padding: 16px; border: 1px solid #e4e4e7; border-radius: 6px; }
+        .chart { display: grid; gap: 8px; margin-top: 16px; padding: 16px; border: 1px solid #e4e4e7; border-radius: 0.8125rem; }
         .bar-row { display: grid; grid-template-columns: 90px 1fr 32px; align-items: center; gap: 10px; font-size: 11px; }
         .bar-track { height: 7px; overflow: hidden; border-radius: 2px; background: #e4e4e7; }
         .bar { height: 100%; border-radius: 2px; }
@@ -55,7 +55,7 @@
             table { display: block; }
             thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
             tbody { display: grid; gap: 10px; }
-            tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 12px; border: 1px solid #e4e4e7; border-radius: 6px; }
+            tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 12px; border: 1px solid #e4e4e7; border-radius: 0.8125rem; }
             td { min-width: 0; padding: 0; border: 0; white-space: normal; overflow-wrap: anywhere; }
             td[data-label]::before { display: block; margin-bottom: 3px; color: #71717a; content: attr(data-label); }
             .task-title { grid-column: 1 / -1; grid-row: 1; padding-bottom: 8px; border-bottom: 1px solid #e4e4e7; }

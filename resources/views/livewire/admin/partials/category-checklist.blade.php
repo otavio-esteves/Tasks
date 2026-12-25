@@ -16,7 +16,7 @@
                     <button type="button" x-show="editing !== index" x-on:click="edit(index)" :disabled="editing !== null"
                         :aria-label="'Editar ' + item" title="Editar etapa"
                         class="flex min-w-0 flex-1 items-center gap-3 rounded-md p-2.5 text-left hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
-                        <span class="h-4 w-4 shrink-0 rounded-sm border border-primary bg-background" aria-hidden="true"></span>
+                        <span class="h-4 w-4 shrink-0 rounded-checkbox border border-primary bg-background" aria-hidden="true"></span>
                         <span class="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]" x-text="item"></span>
                         <i class="ph ph-pencil-simple text-base text-muted-foreground" aria-hidden="true"></i>
                     </button>
