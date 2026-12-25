@@ -19,7 +19,7 @@
         x-on:input="if (!@js($live) && !@js($save)) update($el.value)"
         x-on:change="if (!calendarOpen) commit($el.value)"
         x-on:keydown.alt.arrow-down.prevent="openCalendar()"
-        x-on:keydown.enter="enter($event)"
+        x-on:keydown.enter.stop="enter($event)"
         @error($model) aria-invalid="true" @enderror
         @class([
             'w-full rounded-md border border-input bg-muted/50 shadow-sm outline-none',
@@ -39,7 +39,7 @@
         x-on:click.self="closeCalendar()"
         x-on:keydown.escape.stop.prevent="closeCalendar()"
         x-on:keydown.enter.stop
-        class="fixed inset-auto m-0 max-h-[calc(100dvh-1rem)] w-[17rem] max-w-[calc(100vw-1rem)] overflow-y-auto rounded border border-border bg-popover text-popover-foreground shadow-md backdrop:bg-transparent">
+        class="fixed inset-auto m-0 max-h-[calc(100dvh-1rem)] w-[17rem] max-w-[calc(100vw-1rem)] overflow-y-auto rounded-lg border border-border bg-popover text-popover-foreground shadow-md backdrop:bg-transparent">
         <div class="p-2">
             <div class="mb-1 flex items-center justify-between gap-2 border-b border-border pb-1.5">
                 <button type="button" x-on:click="moveMonth(-1)" aria-label="Mês anterior"
@@ -70,7 +70,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <template x-for="week in weeks" :key="week[0].iso">
+                    <template x-for="week in calendarOpen ? weeks : []" :key="week[0].iso">
                         <tr>
                             <template x-for="day in week" :key="day.iso">
                                 <td :aria-selected="day.iso === value" class="p-px">

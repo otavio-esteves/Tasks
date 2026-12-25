@@ -33,31 +33,21 @@
         taskModalCloseError: '',
         pendingTaskModal: null,
         checklist: taskChecklist($wire),
-        openTaskModal(taskId = null, showImmediately = true) {
+        taskOpener: null,
+        openTaskModal(taskId = null) {
             if (this.taskModalClosing) {
-                this.pendingTaskModal = { taskId, showImmediately };
+                this.pendingTaskModal = { taskId };
                 return;
             }
-
-            if (taskId === null) {
-                this.$wire.openCreate();
-            } else {
-                this.$wire.edit(taskId);
-            }
-
-            if (showImmediately) {
-                this.mode = taskId === null ? 'create' : 'edit';
-                this.modalView = 'details';
-                this.modalOpen = true;
-            }
+            this.taskOpener = document.activeElement;
+            if (taskId === null) this.$wire.openCreate();
+            else this.$wire.edit(taskId);
         },
         async closeTaskModal() {
             if (!this.modalOpen || this.taskModalClosing) return;
 
             this.taskModalClosing = true;
             this.taskModalCloseError = '';
-            this.modalOpen = false;
-
             if (this.checklist.settled && !await this.checklist.settled) {
                 this.finishTaskModalClose(this.checklist.error);
                 this.taskModalCloseError = '';
@@ -76,8 +66,17 @@
                 this.taskModalCloseError = result || 'Não foi possível fechar a tarefa. Tente novamente.';
                 this.modalOpen = true;
             } else if (pending) {
-                this.openTaskModal(pending.taskId, pending.showImmediately);
+                this.openTaskModal(pending.taskId);
             }
+        },
+        restoreTaskFocus() {
+            this.modalOpen = false;
+            this.checklist.resetDraft();
+            this.$nextTick(() => {
+                if (this.taskOpener?.isConnected) this.taskOpener.focus();
+                else document.querySelector('header button')?.focus();
+                this.taskOpener = null;
+            });
         },
         settingsOpen: false,
         settingsTab: 'profile',
@@ -137,8 +136,8 @@
         $wire.$hook('commit', event => checklist.observe(event));
      "
      x-on:open-task-modal.window="checklist.resetDraft(); modalOpen = true; modalView = $event.detail.view || 'details'; mode = $event.detail.mode"
-     x-on:task-saved.window="modalOpen = false; checklist.resetDraft()"
-     x-on:task-modal-closed.window="modalOpen = false; checklist.resetDraft()"
+     x-on:task-saved.window="restoreTaskFocus()"
+     x-on:task-modal-closed.window="restoreTaskFocus()"
      x-on:keydown.escape.window="
         if (reportConfigOpen) {
             reportConfigOpen = false;
@@ -638,7 +637,7 @@
 
     <header x-show="panelView === 'documents'" x-cloak
         class="z-20 flex min-h-[65px] shrink-0 items-center gap-2 border-b border-border bg-background px-3 py-3 sm:gap-3 sm:px-6">
-        <button type="button" x-on:click="sidebarOpen = true" aria-label="Abrir menu lateral" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-input bg-background text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <button type="button" x-on:click="sidebarOpen = true" aria-label="Abrir menu lateral" class="flex h-10 w-10 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-md border border-input bg-background text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <i class="ph ph-list text-lg" aria-hidden="true"></i>
         </button>
         <x-documents-button />
@@ -659,7 +658,7 @@
 
     <header x-show="panelView === 'announcements'" x-cloak
         class="z-20 flex min-h-[65px] shrink-0 items-center gap-3 border-b border-border bg-background px-3 py-3 sm:px-6">
-        <button type="button" x-on:click="sidebarOpen = true" aria-label="Abrir menu lateral" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-input bg-background text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <button type="button" x-on:click="sidebarOpen = true" aria-label="Abrir menu lateral" class="flex h-10 w-10 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-md border border-input bg-background text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <i class="ph ph-list text-lg" aria-hidden="true"></i>
         </button>
         <x-documents-button />
@@ -673,7 +672,7 @@
     @if (! $isPublicVisitor)
     <header x-show="panelView === 'my-work'" x-cloak
         class="z-20 flex min-h-[65px] shrink-0 items-center gap-3 border-b border-border bg-background px-3 py-3 sm:px-6">
-        <button x-on:click="sidebarOpen = true" aria-label="Abrir menu lateral" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-input bg-background text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <button x-on:click="sidebarOpen = true" aria-label="Abrir menu lateral" class="flex h-10 w-10 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-md border border-input bg-background text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <i class="ph ph-list text-lg" aria-hidden="true"></i>
         </button>
         <x-documents-button />
@@ -681,7 +680,7 @@
             Meu Trabalho <span class="font-normal text-muted-foreground">/ {{ auth()->user()->name }}</span>
         </span>
         <button type="button" x-on:click="openTaskModal()" data-testid="my-work-create-task"
-            class="flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            class="flex h-10 sm:h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <i class="ph ph-plus text-sm" aria-hidden="true"></i>
             Nova tarefa
         </button>
@@ -718,7 +717,7 @@
                     </button>
                     <div id="my-work-status-options" x-show="open" x-cloak x-transition.opacity.scale.98.origin.top.duration.180ms
                         role="group" aria-label="Filtrar meu trabalho por status; selecione um ou mais"
-                        class="absolute z-50 mt-1 max-h-56 w-full overflow-y-auto rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md custom-scrollbar">
+                        class="absolute z-50 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md custom-scrollbar">
                         <button type="button" wire:click="clearMyWorkStatuses" aria-pressed="{{ $myWorkStatuses === [] ? 'true' : 'false' }}"
                             class="flex w-full items-center justify-between rounded-sm px-2.5 py-2 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                             <span class="truncate text-muted-foreground">Todos</span>
@@ -736,7 +735,7 @@
                 </div>
             </div>
 
-            <section class="overflow-hidden rounded-md border border-border bg-card" aria-label="Minhas tarefas atribuídas">
+            <section class="overflow-hidden rounded-shadcn border border-border bg-card" aria-label="Minhas tarefas atribuídas">
                 @forelse ($myTasks as $myTask)
                     @php
                         $myTaskStatusClass = match ($myTask->status) {
@@ -748,7 +747,7 @@
                     <div wire:key="my-work-{{ $myTask->id }}"
                         class="card-enter flex flex-col gap-2 border-b border-border px-4 py-3 transition-colors last:border-b-0 hover:bg-accent/50 sm:flex-row sm:items-center sm:justify-between">
                         <a href="{{ route('teams.tasks', $myTask->team) }}?view=my-work&amp;task={{ $myTask->id }}"
-                            @if ($myTask->team_id === $team->id) x-on:click.prevent="openTaskModal({{ $myTask->id }}, false)" @endif
+                            @if ($myTask->team_id === $team->id) x-on:click.prevent="openTaskModal({{ $myTask->id }})" @endif
                             data-testid="my-work-task-{{ $myTask->id }}" aria-label="Abrir e editar {{ $myTask->title }}"
                             class="min-w-0 flex-1 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                             <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -775,13 +774,17 @@
                 @endforelse
             </section>
             @if ($myTasks->hasPages())
-                <div class="mt-4">{{ $myTasks->links() }}</div>
+                <div class="mt-4">{{ $myTasks->links('vendor.pagination.tasks') }}</div>
             @endif
         </div>
     </main>
 
     @endif
 
+    @php
+        $pendingTasks = $summary['pending'] ?? 0;
+    @endphp
+    @if ($activePanel === 'indicators')
     <header x-show="panelView === 'indicators'" x-cloak
         class="z-20 grid min-h-[65px] shrink-0 grid-cols-1 items-center gap-3 border-b border-border bg-background px-3 py-3 sm:px-6 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:py-4">
         <div class="flex min-w-0 w-full items-center gap-2 md:w-auto">
@@ -798,7 +801,6 @@
     </header>
 
     @php
-        $pendingTasks = max(0, $summary['total'] - $summary['in_progress'] - $summary['completed']);
         $teamIndicators = [
             ['label' => 'Total', 'value' => $summary['total'], 'icon' => 'files', 'bar' => 'bg-zinc-500', 'text' => 'text-zinc-500'],
             ['label' => 'Pendentes', 'value' => $pendingTasks, 'icon' => 'hourglass', 'bar' => 'bg-amber-500', 'text' => 'text-amber-500'],
@@ -835,11 +837,11 @@
                 <div class="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                     <div class="min-w-40">
                         <label for="indicator-user-filter" class="mb-1 block text-[11px] font-medium text-muted-foreground">Responsável</label>
-                        <x-system-select id="indicator-user-filter" model="filterAssigneeId" :value="$filterAssigneeId" :options="$activePanel === 'indicators' ? $users->pluck('name', 'id')->all() : []" placeholder="Todos" icon="user" />
+                        <x-assignee-select id="indicator-user-filter" picker="filter" :members="$users" :selected="$filterAssigneeId" :options="$assigneePicker === 'filter' ? $assigneeOptions : null" />
                     </div>
                     <div class="min-w-40">
-                        <label class="mb-1 block text-[11px] font-medium text-muted-foreground">Categoria</label>
-                        <x-system-select model="filterCategoryId" :value="$filterCategoryId" :options="$categories->pluck('name', 'id')->all()" placeholder="Todas" icon="tag" />
+                        <label for="indicator-category-filter" class="mb-1 block text-xs font-medium text-muted-foreground">Categoria</label>
+                        <x-system-select id="indicator-category-filter" model="filterCategoryId" :value="$filterCategoryId" :options="$categories->pluck('name', 'id')->all()" placeholder="Todas" icon="tag" />
                     </div>
                     <div class="min-w-40">
                         <label for="indicator-status-filter" class="mb-1 block text-[11px] font-medium text-muted-foreground">Status</label>
@@ -848,8 +850,8 @@
                             placeholder="Todos" icon="clock" toggle-action="toggleFilterStatus" />
                     </div>
                     <div class="min-w-40">
-                        <label class="mb-1 block text-[11px] font-medium text-muted-foreground">Urgência</label>
-                        <x-system-select model="filterUrgent" :value="$filterUrgent" :options="['1' => 'Somente urgentes', '0' => 'Somente não urgentes']" placeholder="Todas" icon="warning-circle" />
+                        <label for="indicator-urgency-filter" class="mb-1 block text-xs font-medium text-muted-foreground">Urgência</label>
+                        <x-system-select id="indicator-urgency-filter" model="filterUrgent" :value="$filterUrgent" :options="['1' => 'Somente urgentes', '0' => 'Somente não urgentes']" placeholder="Todas" icon="warning-circle" />
                     </div>
                 </div>
             </div>
@@ -950,87 +952,6 @@
             </fieldset>
             @include('livewire.team.task-progress-chart')
 
-            @php
-                $monthlyTaskMaximum = max([1, ...array_column($monthlyTasks, 'value')]);
-            @endphp
-            <section class="mt-4 rounded-shadcn border border-border bg-card p-3 text-card-foreground shadow-sm sm:p-5" aria-labelledby="monthly-task-chart-title">
-                <div class="mb-5">
-                    <h3 id="monthly-task-chart-title" class="text-base font-semibold tracking-tight">Tarefas por período</h3>
-                    <p class="mt-1 text-xs text-muted-foreground">Quantidade de tarefas iniciadas no intervalo selecionado.</p>
-                </div>
-                <div wire:key="period-chart-navigation-{{ $indicatorGrouping }}-{{ $indicatorStartDate }}-{{ $indicatorEndDate }}" x-data="{
-                    thumbWidth: 100,
-                    thumbLeft: 0,
-                    dragging: false,
-                    dragStartX: 0,
-                    dragStartScroll: 0,
-                    resizeObserver: null,
-                    init() {
-                        this.resizeObserver = new ResizeObserver(() => this.updateThumb());
-                        this.$nextTick(() => {
-                            const scroller = this.$refs.periodScroller;
-                            if (!scroller || !this.resizeObserver) return;
-                            this.resizeObserver.observe(scroller);
-                            this.updateThumb();
-                        });
-                    },
-                    destroy() {
-                        this.resizeObserver?.disconnect();
-                        this.resizeObserver = null;
-                    },
-                    updateThumb() {
-                        const scroller = this.$refs.periodScroller;
-                        if (!scroller || scroller.clientWidth === 0) {
-                            this.thumbWidth = 100;
-                            this.thumbLeft = 0;
-                            return;
-                        }
-                        const scrollableWidth = scroller.scrollWidth - scroller.clientWidth;
-                        const hasOverflow = scrollableWidth > 1;
-                        this.thumbWidth = hasOverflow ? Math.max(12, (scroller.clientWidth / scroller.scrollWidth) * 100) : 100;
-                        this.thumbLeft = hasOverflow ? (scroller.scrollLeft / scrollableWidth) * (100 - this.thumbWidth) : 0;
-                    },
-                    dragThumb(event) {
-                        if (!this.dragging) return;
-                        const scroller = this.$refs.periodScroller;
-                        const trackWidth = this.$refs.periodTrack.clientWidth;
-                        const scrollableWidth = scroller.scrollWidth - scroller.clientWidth;
-                        if (trackWidth === 0 || scrollableWidth === 0) return;
-                        scroller.scrollLeft = this.dragStartScroll + ((event.clientX - this.dragStartX) / trackWidth) * scrollableWidth;
-                    },
-                    scrollColumns(direction) {
-                        this.$refs.periodScroller.scrollBy({
-                            left: this.$refs.periodScroller.clientWidth * direction * 0.75,
-                            behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-                        });
-                    }
-                }"
-                x-on:pointermove.window="dragThumb($event)"
-                x-on:pointerup.window="dragging = false"
-                x-on:pointercancel.window="dragging = false">
-                    <div class="relative">
-                        <div x-ref="periodScroller" x-on:scroll="updateThumb()"
-                            x-data="{ inView: false }" x-intersect.once="inView = true" :class="{ 'chart-waiting': !inView }"
-                            class="period-chart-scroller grid grid-flow-col auto-cols-[minmax(4rem,1fr)] gap-3 overflow-x-auto" role="img" aria-label="Gráfico de colunas com a quantidade de tarefas por período">
-                            @foreach ($monthlyTasks as $month)
-                                <div class="flex min-w-0 flex-col items-center">
-                                    <span class="mb-2 text-xs font-semibold tabular-nums">{{ $month['value'] }}</span>
-                                    <div class="flex h-36 w-full max-w-16 items-end rounded-md bg-muted p-1">
-                                        <div class="chart-column h-full w-full rounded-sm bg-primary" style="--chart-value: {{ $month['value'] / $monthlyTaskMaximum }}"></div>
-                                    </div>
-                                    <span class="mt-2 text-center text-xs font-medium text-muted-foreground">{{ $month['label'] }}</span>
-                                </div>
-                            @endforeach
-                        </div>
-                        <button type="button" x-show="thumbWidth < 100 && thumbLeft > 0" x-cloak x-on:click="scrollColumns(-1)" aria-label="Ver colunas anteriores" class="absolute left-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-foreground text-background shadow-sm transition-colors hover:bg-foreground/85"><i class="ph ph-caret-left text-sm" aria-hidden="true"></i></button>
-                        <button type="button" x-show="thumbWidth < 100 && thumbLeft + thumbWidth < 99.5" x-cloak x-on:click="scrollColumns(1)" aria-label="Ver próximas colunas" class="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-foreground text-background shadow-sm transition-colors hover:bg-foreground/85"><i class="ph ph-caret-right text-sm" aria-hidden="true"></i></button>
-                    </div>
-                    <div x-ref="periodTrack" x-show="thumbWidth < 100" x-cloak class="relative mt-2 h-2">
-                        <button type="button" aria-label="Deslizar gráfico horizontalmente" x-on:pointerdown.prevent="dragging = true; dragStartX = $event.clientX; dragStartScroll = $refs.periodScroller.scrollLeft" class="absolute top-0 h-2 cursor-grab rounded-sm bg-muted-foreground/45 active:cursor-grabbing hover:bg-muted-foreground/65" x-bind:style="'width: ' + thumbWidth + '%; left: ' + thumbLeft + '%'"></button>
-                    </div>
-                </div>
-            </section>
-
             <section class="mt-4 overflow-hidden rounded-shadcn border border-border bg-card shadow-sm" aria-labelledby="indicator-task-list-title">
                 <div class="border-b border-border px-4 py-3">
                     <h3 id="indicator-task-list-title" class="text-sm font-semibold">Tarefas dos indicadores</h3>
@@ -1064,12 +985,13 @@
                         <p class="px-4 py-10 text-center text-sm text-muted-foreground">Nenhuma tarefa encontrada.</p>
                     @endforelse
                 </div>
-                @if ($tasks->hasPages())<div class="border-t border-border px-4 py-3">{{ $tasks->links() }}</div>@endif
+                @if ($tasks->hasPages())<div class="border-t border-border px-4 py-3">{{ $tasks->links('vendor.pagination.tasks') }}</div>@endif
             </section>
         </div>
     </main>
 
-    @if (! $isPublicVisitor)
+    @endif
+    @if (! $isPublicVisitor && $activePanel === 'reports')
     <header x-show="panelView === 'reports'" x-cloak
         class="z-20 grid min-h-[65px] shrink-0 grid-cols-1 items-center gap-3 border-b border-border bg-background px-3 py-3 sm:px-6 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:py-4">
         <div class="flex min-w-0 w-full items-center gap-2 md:w-auto">
@@ -1100,7 +1022,7 @@
             x-on:click.outside="reportConfigOpen = false" class="max-h-[calc(100dvh-1rem)] w-full max-w-xl overflow-y-auto rounded-shadcn border border-border bg-background shadow-lg custom-scrollbar">
             <div class="flex items-center justify-between border-b border-border px-4 py-3 sm:px-5 sm:py-4"><div class="min-w-0"><h3 id="report-config-title" class="text-base font-semibold">Relatório geral</h3><p class="mt-1 truncate text-xs text-muted-foreground">Defina os parâmetros da apresentação.</p></div><button type="button" x-on:click="reportConfigOpen = false" aria-label="Fechar configuração do relatório" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"><i class="ph ph-x text-lg" aria-hidden="true"></i></button></div>
             <div class="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
-                <div class="sm:col-span-2"><label class="mb-1.5 block text-xs font-medium">Responsável</label><x-system-select model="reportAssigneeId" :value="$reportAssigneeId" :options="$activePanel === 'reports' ? $users->pluck('name', 'id')->all() : []" placeholder="Todos os usuários" icon="user" /></div>
+                <div class="sm:col-span-2"><label for="report-user-filter" class="mb-1.5 block text-xs font-medium">Responsável</label><x-assignee-select id="report-user-filter" picker="report" :members="$users" :selected="$reportAssigneeId" :options="$assigneePicker === 'report' ? $assigneeOptions : null" /></div>
                 <div>
                     <label for="report-start-date" class="mb-1.5 block text-xs font-medium">Data inicial</label>
                     <x-task-date-field id="report-start-date" model="reportStartDate" label="data inicial" :live="true" />
@@ -1124,10 +1046,11 @@
 
     @endif
 
+    @if ($activePanel === 'tasks')
     <header x-show="panelView === 'tasks'"
         class="z-20 grid min-h-[65px] shrink-0 grid-cols-1 items-center gap-2 border-b border-border bg-background px-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-3 sm:px-6 sm:py-4 2xl:grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)]">
         <div class="flex min-w-0 items-center gap-2 w-full sm:w-auto">
-            <button x-on:click="sidebarOpen = true" aria-label="Abrir menu lateral" class="group flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-input bg-background text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <button x-on:click="sidebarOpen = true" aria-label="Abrir menu lateral" class="group flex h-10 w-10 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-md border border-input bg-background text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 <i class="ph ph-list text-lg"></i>
             </button>
             <x-documents-button />
@@ -1138,51 +1061,51 @@
             </div>
         </div>
 
-        <div class="card-enter order-3 col-span-full flex h-8 w-max max-w-full items-center justify-self-center overflow-x-auto rounded-md border border-border bg-muted p-0.5 2xl:order-none 2xl:col-auto 2xl:w-auto">
-            <button type="button" wire:click="applyQuickFilter('total')"
-                class="flex h-full items-center gap-1.5 whitespace-nowrap rounded-sm px-2.5 transition-colors {{ $quickFilter === 'total' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:bg-background/60 hover:text-foreground' }}">
+        <div class="card-enter order-3 col-span-full grid w-full grid-cols-3 items-center justify-self-center rounded-md border border-border bg-muted p-0.5 sm:flex sm:h-8 sm:w-max sm:max-w-full sm:overflow-x-auto 2xl:order-none 2xl:col-auto">
+            <button type="button" wire:click="applyQuickFilter('total')" aria-pressed="{{ $quickFilter === 'total' ? 'true' : 'false' }}"
+                class="flex min-h-10 items-center justify-center gap-1 whitespace-nowrap rounded-sm px-1 transition-colors sm:min-h-0 sm:h-full sm:px-2.5 {{ $quickFilter === 'total' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:bg-background/60 hover:text-foreground' }}">
                 <i class="ph ph-files text-sm"></i>
                 <span class="text-xs font-medium">Total <span class="font-bold">{{ $summary['total'] }}</span></span>
             </button>
-            <button type="button" wire:click="applyQuickFilter('pending')"
-                class="flex h-full items-center gap-1.5 whitespace-nowrap rounded-sm px-2.5 transition-colors {{ $quickFilter === 'pending' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:bg-background/60 hover:text-foreground' }}">
+            <button type="button" wire:click="applyQuickFilter('pending')" aria-pressed="{{ $quickFilter === 'pending' ? 'true' : 'false' }}"
+                class="flex min-h-10 items-center justify-center gap-1 whitespace-nowrap rounded-sm px-1 transition-colors sm:min-h-0 sm:h-full sm:px-2.5 {{ $quickFilter === 'pending' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:bg-background/60 hover:text-foreground' }}">
                 <div class="h-1.5 w-1.5 rounded-full bg-amber-500"></div>
                 <span class="text-xs font-medium">Pendentes <span class="font-bold">{{ $pendingTasks }}</span></span>
             </button>
-            <button type="button" wire:click="applyQuickFilter('urgent')"
-                class="flex h-full items-center gap-1.5 whitespace-nowrap rounded-sm px-2.5 transition-colors {{ $quickFilter === 'urgent' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:bg-background/60 hover:text-foreground' }}">
+            <button type="button" wire:click="applyQuickFilter('urgent')" aria-pressed="{{ $quickFilter === 'urgent' ? 'true' : 'false' }}"
+                class="flex min-h-10 items-center justify-center gap-1 whitespace-nowrap rounded-sm px-1 transition-colors sm:min-h-0 sm:h-full sm:px-2.5 {{ $quickFilter === 'urgent' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:bg-background/60 hover:text-foreground' }}">
                 <div class="h-1.5 w-1.5 rounded-full bg-destructive"></div>
                 <span class="text-xs font-medium">Urgentes <span class="font-bold">{{ $summary['urgent'] }}</span></span>
             </button>
-            <button type="button" wire:click="applyQuickFilter('overdue')"
-                class="flex h-full items-center gap-1.5 whitespace-nowrap rounded-sm px-2.5 transition-colors {{ $quickFilter === 'overdue' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:bg-background/60 hover:text-foreground' }}">
+            <button type="button" wire:click="applyQuickFilter('overdue')" aria-pressed="{{ $quickFilter === 'overdue' ? 'true' : 'false' }}"
+                class="flex min-h-10 items-center justify-center gap-1 whitespace-nowrap rounded-sm px-1 transition-colors sm:min-h-0 sm:h-full sm:px-2.5 {{ $quickFilter === 'overdue' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:bg-background/60 hover:text-foreground' }}">
                 <div class="h-1.5 w-1.5 rounded-full bg-amber-500"></div>
                 <span class="text-xs font-medium">Vencidas <span class="font-bold">{{ $summary['overdue'] }}</span></span>
             </button>
-            <button type="button" wire:click="applyQuickFilter('in_progress')"
-                class="flex h-full items-center gap-1.5 whitespace-nowrap rounded-sm px-2.5 transition-colors {{ $quickFilter === 'in_progress' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:bg-background/60 hover:text-foreground' }}">
+            <button type="button" wire:click="applyQuickFilter('in_progress')" aria-pressed="{{ $quickFilter === 'in_progress' ? 'true' : 'false' }}"
+                class="flex min-h-10 items-center justify-center gap-1 whitespace-nowrap rounded-sm px-1 transition-colors sm:min-h-0 sm:h-full sm:px-2.5 {{ $quickFilter === 'in_progress' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:bg-background/60 hover:text-foreground' }}">
                 <div class="h-1.5 w-1.5 rounded-full bg-blue-500"></div>
                 <span class="text-xs font-medium">Em And. <span class="font-bold">{{ $summary['in_progress'] }}</span></span>
             </button>
-            <button type="button" wire:click="applyQuickFilter('completed')"
-                class="flex h-full items-center gap-1.5 whitespace-nowrap rounded-sm px-2.5 transition-colors {{ $quickFilter === 'completed' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:bg-background/60 hover:text-foreground' }}">
+            <button type="button" wire:click="applyQuickFilter('completed')" aria-pressed="{{ $quickFilter === 'completed' ? 'true' : 'false' }}"
+                class="flex min-h-10 items-center justify-center gap-1 whitespace-nowrap rounded-sm px-1 transition-colors sm:min-h-0 sm:h-full sm:px-2.5 {{ $quickFilter === 'completed' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:bg-background/60 hover:text-foreground' }}">
                 <div class="h-1.5 w-1.5 rounded-full bg-emerald-500"></div>
                 <span class="text-xs font-medium">Concluídas <span class="font-bold">{{ $summary['completed'] }}</span></span>
             </button>
         </div>
 
         <div class="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:justify-self-end xl:justify-self-end">
-            <div class="flex h-8 items-center rounded-md border border-input bg-background p-0.5" role="group" aria-label="Modo de visualização">
+            <div class="hidden h-8 items-center rounded-md border border-input bg-background p-0.5 md:flex" role="group" aria-label="Modo de visualização">
                 <button type="button"
                     x-on:click="viewMode = 'grid'; localStorage.setItem('taskViewMode', 'grid')"
-                    aria-label="Visualização em grade"
+                    aria-label="Visualização em grade" :aria-pressed="viewMode === 'grid'"
                     class="flex h-6 w-7 items-center justify-center rounded-sm transition-colors"
                     :class="viewMode === 'grid' ? 'bg-accent text-accent-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'">
                     <i class="ph ph-squares-four text-sm"></i>
                 </button>
                 <button type="button"
                     x-on:click="viewMode = 'list'; localStorage.setItem('taskViewMode', 'list')"
-                    aria-label="Visualização em lista"
+                    aria-label="Visualização em lista" :aria-pressed="viewMode === 'list'"
                     class="hidden h-6 w-7 items-center justify-center rounded-sm transition-colors sm:flex"
                     :class="viewMode === 'list' ? 'bg-accent text-accent-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'">
                     <i class="ph ph-list text-sm"></i>
@@ -1190,7 +1113,7 @@
             </div>
             <div class="relative">
                 <button type="button" x-on:click="filterOpen = !filterOpen" aria-label="Abrir filtros" :aria-expanded="filterOpen"
-                    class="flex h-8 w-8 items-center justify-center rounded-md border border-input bg-background text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    class="flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-md border border-input bg-background text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     :class="({{ $filterAssigneeId !== '' ? 'true' : 'false' }} || {{ $filterCategoryId !== '' ? 'true' : 'false' }} || {{ $filterStatuses !== [] ? 'true' : 'false' }} || {{ $filterUrgent !== '' ? 'true' : 'false' }} || {{ !in_array($quickFilter, ['', 'total'], true) ? 'true' : 'false' }}) ? 'bg-accent text-accent-foreground' : ''">
                     <i class="ph ph-funnel text-base"></i>
                 </button>
@@ -1213,12 +1136,12 @@
 
                     <div class="space-y-3">
                         <div>
-                            <label class="mb-1 block text-[11px] font-medium text-foreground">Responsável</label>
-                            <x-system-select model="filterAssigneeId" :value="$filterAssigneeId" :options="$activePanel === 'tasks' ? $users->pluck('name', 'id')->all() : []" placeholder="Todos" icon="user" />
+                            <label for="task-user-filter" class="mb-1 block text-[11px] font-medium text-foreground">Responsável</label>
+                            <x-assignee-select id="task-user-filter" picker="filter" :members="$users" :selected="$filterAssigneeId" :options="$assigneePicker === 'filter' ? $assigneeOptions : null" />
                         </div>
                         <div>
-                            <label class="mb-1 block text-[11px] font-medium text-foreground">Categoria</label>
-                            <x-system-select model="filterCategoryId" :value="$filterCategoryId" :options="$categories->pluck('name', 'id')->all()" placeholder="Todas" icon="tag" />
+                            <label for="task-category-filter" class="mb-1 block text-xs font-medium text-foreground">Categoria</label>
+                            <x-system-select id="task-category-filter" model="filterCategoryId" :value="$filterCategoryId" :options="$categories->pluck('name', 'id')->all()" placeholder="Todas" icon="tag" />
                         </div>
 
                         <div>
@@ -1229,28 +1152,34 @@
                         </div>
 
                         <div>
-                            <label class="mb-1 block text-[11px] font-medium text-foreground">Urgência</label>
-                            <x-system-select model="filterUrgent" :value="$filterUrgent" :options="['1' => 'Somente urgentes', '0' => 'Somente não urgentes']" placeholder="Todas" icon="warning-circle" />
+                            <label for="task-urgency-filter" class="mb-1 block text-xs font-medium text-foreground">Urgência</label>
+                            <x-system-select id="task-urgency-filter" model="filterUrgent" :value="$filterUrgent" :options="['1' => 'Somente urgentes', '0' => 'Somente não urgentes']" placeholder="Todas" icon="warning-circle" />
                         </div>
                     </div>
                 </div>
             </div>
-            <div class="relative h-8 min-w-0 flex-1 sm:w-56">
+            <div class="relative h-10 min-w-0 flex-1 sm:h-8 sm:w-56">
                 <i class="ph ph-magnifying-glass pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground"></i>
-                <input wire:model.live.debounce.300ms="search" type="text" placeholder="Buscar..." 
-                    class="h-full w-full rounded-md border border-input bg-muted/50 pl-8 pr-3 text-xs shadow-sm outline-none placeholder:text-muted-foreground">
+                <input wire:model.live.debounce.300ms="search" type="text" aria-label="Buscar tarefas" placeholder="Buscar..."
+                    class="h-full w-full rounded-md border border-input bg-muted/50 pl-8 pr-10 text-sm shadow-sm outline-none placeholder:text-muted-foreground">
+                @if ($search !== '')
+                    <button type="button" wire:click="$set('search', '')" aria-label="Limpar busca" class="absolute inset-y-0 right-0 grid w-9 place-items-center rounded-md text-muted-foreground hover:text-foreground">
+                        <i class="ph ph-x" aria-hidden="true"></i>
+                    </button>
+                @endif
             </div>
             @if (! $isPublicVisitor)
             <button type="button" aria-label="Nova tarefa" x-on:click="openTaskModal()"
-                class="flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                class="flex h-10 sm:h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 <i class="ph ph-plus text-sm"></i>
-                <span class="hidden sm:inline">Nova tarefa</span>
+                <span class="hidden sm:inline">Nova Tarefa</span>
             </button>
             @endif
         </div>
     </header>
 
-    <div x-data="{ show: false, message: '' }"
+    @endif
+    <div role="status" x-data="{ show: false, message: '' }"
          x-on:task-saved.window="show = true; message = 'Tarefa salva com sucesso!'; setTimeout(() => show = false, 2500)"
          x-on:task-status-updated.window="show = true; message = 'Status atualizado!'; setTimeout(() => show = false, 2500)"
          x-on:task-deleted.window="show = true; message = 'Tarefa removida com sucesso!'; setTimeout(() => show = false, 2500)"
@@ -1276,7 +1205,7 @@
         </div>
     @endif
 
-    @if ($filterAssigneeId !== '' || $filterCategoryId !== '' || $filterStatuses !== [] || $filterUrgent !== '' || !in_array($quickFilter, ['', 'total'], true))
+    @if ($activePanel === 'tasks' && ($filterAssigneeId !== '' || $filterCategoryId !== '' || $filterStatuses !== [] || $filterUrgent !== '' || !in_array($quickFilter, ['', 'total'], true)))
         <div x-show="panelView === 'tasks'" class="mb-4 flex flex-wrap items-center gap-2 px-3 pt-4 sm:px-6">
             @if (!in_array($quickFilter, ['', 'total'], true))
                 <span class="inline-flex items-center gap-1 rounded-md border border-border bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground">
@@ -1329,9 +1258,10 @@
         </div>
     @endif
 
+    @if ($activePanel === 'tasks')
     <main x-show="panelView === 'tasks'" x-transition:enter.opacity.duration.140ms class="flex-1 overflow-y-auto bg-muted/40 p-3 pb-24 sm:p-6 sm:pb-32 custom-scrollbar">
         <div x-show="viewMode === 'list'" x-cloak
-            class="mb-2 hidden grid-cols-[6.5rem_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.8fr)_7rem_6rem_8rem] gap-4 px-4 text-[10px] font-medium text-muted-foreground lg:grid">
+            class="mb-2 hidden grid-cols-[6.5rem_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.8fr)_7rem_6rem_8rem] gap-4 px-4 text-xs font-medium text-muted-foreground lg:grid">
             <span>Código</span>
             <span>Tarefa</span>
             <span>Local</span>
@@ -1350,6 +1280,7 @@
                     $status = $task->status;
                     $isCompleted = $status === \App\Domain\Tasks\TaskStatus::Completed;
                     $isUrgent = (bool) $task->is_urgent;
+                    $overdue = ! $isCompleted && $task->due_date?->lt(today());
 
                     $statusDotClass = match ($status) {
                         \App\Domain\Tasks\TaskStatus::Completed => 'bg-emerald-500',
@@ -1383,27 +1314,27 @@
                             this.rowClickTimer = null;
                         }
                     }"
-                    role="button"
-                    tabindex="0"
                     x-on:click="handleRowClick()"
                     x-on:dblclick="if (viewMode === 'list') cancelRowClick()"
-                    x-on:keydown.enter.prevent="openTaskModal({{ $task->id }})"
                     :class="viewMode === 'grid' ? 'flex min-h-[180px] flex-col' : 'min-h-[72px]'"
                     class="card-enter group relative cursor-pointer overflow-hidden rounded-shadcn border border-border bg-card text-card-foreground shadow-sm transition-[transform,box-shadow,border-color,background-color] duration-200 ease-[var(--motion-ease)] motion-safe:hover:-translate-y-px hover:bg-accent/30 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background">
 
-                    <div x-show="viewMode === 'grid'" x-cloak class="flex flex-1 flex-col p-4">
+                    <button type="button" aria-label="Abrir tarefa {{ $task->code }} · {{ $task->title }}"
+                        x-on:click.stop="openTaskModal({{ $task->id }})"
+                        class="absolute inset-0 rounded-shadcn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"></button>
+                    <div x-show="viewMode === 'grid'" x-cloak class="pointer-events-none flex flex-1 flex-col p-4">
                         <div class="flex items-start justify-between gap-3">
-                            <span class="text-sm font-semibold tracking-tight text-foreground">{{ $task->code }}</span>
-                            <span class="max-w-[45%] truncate rounded-full border border-border bg-muted px-2.5 py-0.5 text-[10px] font-semibold text-foreground">
+                            <span class="text-xs font-medium text-muted-foreground">{{ $task->code }}</span>
+                            <span class="max-w-[45%] truncate rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-semibold text-foreground">
                                 {{ $task->category->name ?? 'Sem categoria' }}
                             </span>
                         </div>
 
                         <div class="mt-4 flex-1">
-                            <h3 class="line-clamp-2 text-sm font-medium leading-5 text-foreground">{{ $task->title }}</h3>
+                            <h3 class="line-clamp-2 text-sm font-semibold leading-5 text-foreground">{{ $task->title }}</h3>
                             <p class="mt-1 line-clamp-1 text-xs text-muted-foreground">{{ $task->location ?: 'Local não informado' }}</p>
                             @if ($task->assignees->isNotEmpty())
-                                <p class="mt-1 flex min-w-0 items-center gap-1 text-[10px] text-muted-foreground">
+                                <p class="mt-1 flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
                                     <i class="ph ph-user shrink-0" aria-hidden="true"></i>
                                     <span class="min-w-0 truncate">{{ $task->assignees->pluck('name')->join(', ') }}</span>
                                 </p>
@@ -1411,18 +1342,19 @@
                         </div>
 
                         <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-                            <span class="shrink-0 text-[11px] text-muted-foreground">
-                                {{ $task->due_date ? \Carbon\Carbon::parse($task->due_date)->format('d/m/Y') : 'Sem data final' }}
+                            <span class="shrink-0 text-xs text-muted-foreground">
+                                {{ $task->due_date?->format('d/m/Y') ?? 'Sem data final' }}
+                                @if ($overdue)<span class="block font-medium text-amber-800 dark:text-amber-300">Vencida</span>@endif
                             </span>
                             <div class="ml-auto flex min-w-0 flex-wrap justify-end gap-1.5">
                                 @if($showUrgentBadge)
-                                    <span class="flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold {{ $urgentBadgeClass }}">
+                                    <span class="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold {{ $urgentBadgeClass }}">
                                         <i class="ph ph-warning-circle"></i>
                                         Urgente
                                     </span>
                                 @endif
 
-                                <span class="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold {{ $statusBadgeClass }}">
+                                <span class="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold {{ $statusBadgeClass }}">
                                     <span class="h-1.5 w-1.5 rounded-full {{ $statusDotClass }}"></span>
                                     {{ $status->label() }}
                                 </span>
@@ -1431,32 +1363,32 @@
                     </div>
 
                     <div x-show="viewMode === 'list'" x-cloak
-                        class="grid min-h-[72px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-3 py-3 sm:px-4 lg:grid-cols-[6.5rem_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.8fr)_7rem_6rem_8rem] lg:gap-4">
-                        <span class="text-xs font-semibold text-foreground">{{ $task->code }}</span>
+                        class="relative grid min-h-[72px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-3 py-3 sm:px-4 lg:grid-cols-[6.5rem_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.8fr)_7rem_6rem_8rem] lg:gap-4">
+                        <span class="text-xs font-medium text-muted-foreground">{{ $task->code }}</span>
                         <div class="min-w-0" @if (! $isPublicVisitor) wire:dblclick="startInlineEdit({{ $task->id }}, 'title')" title="Clique duas vezes para editar o título" @endif>
                             @if ($inlineEditingTaskId === $task->id && $inlineEditingField === 'title')
-                                <input wire:model="inlineEditValue" wire:keydown.enter.prevent="saveInlineEdit"
-                                    wire:keydown.escape.prevent="cancelInlineEdit" wire:blur="saveInlineEdit"
+                                <input wire:model="inlineEditValue" aria-label="Editar {{ $inlineEditingField === 'title' ? 'título' : 'local' }}" x-on:keydown.enter.stop.prevent="$el.blur()"
+                                    wire:keydown.escape.stop.prevent="cancelInlineEdit" wire:blur="saveInlineEdit"
                                     x-on:click.stop x-on:dblclick.stop
                                     x-init="$nextTick(() => { $el.focus(); $el.select(); })"
                                     class="h-8 w-full rounded-md border border-input bg-muted/50 px-2 text-sm shadow-sm outline-none">
-                                @error('inlineEditValue') <span class="mt-1 block text-[10px] text-destructive">{{ $message }}</span> @enderror
+                                @error('inlineEditValue') <span class="mt-1 block text-xs text-destructive">{{ $message }}</span> @enderror
                             @else
-                                <h3 class="truncate text-sm font-medium text-foreground">{{ $task->title }}</h3>
-                                <span class="mt-0.5 block truncate text-[10px] text-muted-foreground">{{ $task->assignees->isNotEmpty() ? $task->assignees->pluck('name')->join(', ') : 'Sem responsável' }}</span>
+                                <h3 class="truncate text-sm font-semibold text-foreground">{{ $task->title }}</h3>
+                                <span class="mt-0.5 block truncate text-xs text-muted-foreground">{{ $task->assignees->isNotEmpty() ? $task->assignees->pluck('name')->join(', ') : 'Sem responsável' }}</span>
                                 <span class="sr-only">Duplo clique para editar</span>
                             @endif
                         </div>
 
                         <div class="col-span-2 min-w-0 lg:col-span-1" @if (! $isPublicVisitor) wire:dblclick="startInlineEdit({{ $task->id }}, 'location')" title="Clique duas vezes para editar o local" @endif>
                             @if ($inlineEditingTaskId === $task->id && $inlineEditingField === 'location')
-                                <input wire:model="inlineEditValue" wire:keydown.enter.prevent="saveInlineEdit"
-                                    wire:keydown.escape.prevent="cancelInlineEdit" wire:blur="saveInlineEdit"
+                                <input wire:model="inlineEditValue" aria-label="Editar {{ $inlineEditingField === 'title' ? 'título' : 'local' }}" x-on:keydown.enter.stop.prevent="$el.blur()"
+                                    wire:keydown.escape.stop.prevent="cancelInlineEdit" wire:blur="saveInlineEdit"
                                     x-on:click.stop x-on:dblclick.stop
                                     x-init="$nextTick(() => { $el.focus(); $el.select(); })"
                                     placeholder="Local não informado"
                                     class="h-8 w-full rounded-md border border-input bg-muted/50 px-2 text-xs shadow-sm outline-none">
-                                @error('inlineEditValue') <span class="mt-1 block text-[10px] text-destructive">{{ $message }}</span> @enderror
+                                @error('inlineEditValue') <span class="mt-1 block text-xs text-destructive">{{ $message }}</span> @enderror
                             @else
                                 <p class="truncate text-xs text-muted-foreground">{{ $task->location ?: 'Local não informado' }}</p>
                             @endif
@@ -1468,7 +1400,7 @@
                                     <button type="button" data-field x-on:click="open = !open" class="flex h-8 w-full items-center gap-2 rounded-md border border-input bg-muted/50 px-2 text-left text-xs shadow-sm outline-none">
                                         <span class="min-w-0 flex-1 truncate">{{ optional($categories->firstWhere('id', (int) $inlineEditValue))->name ?? 'Categoria' }}</span><i class="ph ph-caret-down text-xs"></i>
                                     </button>
-                                    <div x-show="open" x-cloak data-testid="inline-category-options" class="mt-1 max-h-44 min-w-52 overflow-y-auto rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md">
+                                    <div x-show="open" x-cloak data-testid="inline-category-options" class="mt-1 max-h-44 min-w-52 overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md">
                                         @foreach($categories as $category)
                                             <button type="button" wire:click="selectInlineCategory({{ $category->id }})" x-on:click="open = false" class="flex w-full items-center justify-between rounded-sm px-2 py-1.5 text-left text-xs hover:bg-accent">
                                                 <span class="truncate">{{ $category->name }}</span>@if ((int) $inlineEditValue === $category->id)<i class="ph ph-check"></i>@endif
@@ -1476,7 +1408,7 @@
                                         @endforeach
                                     </div>
                                 </div>
-                                @error('inlineEditValue') <span class="mt-1 block text-[10px] text-destructive">{{ $message }}</span> @enderror
+                                @error('inlineEditValue') <span class="mt-1 block text-xs text-destructive">{{ $message }}</span> @enderror
                             @else
                                 <span class="block truncate text-xs text-muted-foreground">{{ $task->category->name ?? 'Sem categoria' }}</span>
                             @endif
@@ -1486,19 +1418,20 @@
                             @if ($inlineEditingTaskId === $task->id && $inlineEditingField === 'due_date')
                                 <x-task-date-field id="inline-due-date-{{ $task->id }}" model="inlineEditValue"
                                     label="data final" save="saveInlineEdit" :compact="true" />
-                                @error('inlineEditValue') <span class="mt-1 block text-[10px] text-destructive">{{ $message }}</span> @enderror
+                                @error('inlineEditValue') <span class="mt-1 block text-xs text-destructive">{{ $message }}</span> @enderror
                             @else
                                 <span class="text-xs text-muted-foreground">
-                                    {{ $task->due_date ? \Carbon\Carbon::parse($task->due_date)->format('d/m/Y') : 'Sem data final' }}
+                                    {{ $task->due_date?->format('d/m/Y') ?? 'Sem data final' }}
+                                @if ($overdue)<span class="block font-medium text-amber-800 dark:text-amber-300">Vencida</span>@endif
                                 </span>
                             @endif
                         </div>
 
                         @if ($isPublicVisitor)
-                            <span class="rounded-full px-2.5 py-1 text-center text-[10px] font-semibold {{ $showUrgentBadge ? $urgentBadgeClass : 'border border-border bg-muted text-foreground' }}">{{ $isUrgent ? 'Urgente' : 'Normal' }}</span>
+                            <span class="rounded-full px-2.5 py-1 text-center text-xs font-semibold {{ $showUrgentBadge ? $urgentBadgeClass : 'border border-border bg-muted text-foreground' }}">{{ $isUrgent ? 'Urgente' : 'Normal' }}</span>
                         @else
                         <button type="button" wire:click.stop="toggleInlineUrgency({{ $task->id }})"
-                            class="flex items-center justify-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold {{ $showUrgentBadge ? $urgentBadgeClass : 'border border-border bg-muted text-foreground' }}"
+                            class="flex items-center justify-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold {{ $showUrgentBadge ? $urgentBadgeClass : 'border border-border bg-muted text-foreground' }}"
                             title="Clique para alternar a prioridade">
                             <i class="ph {{ $isUrgent ? 'ph-warning-circle' : 'ph-minus-circle' }}"></i>
                             {{ $isUrgent ? 'Urgente' : 'Normal' }}
@@ -1506,10 +1439,10 @@
                         @endif
 
                         @if ($isPublicVisitor)
-                            <span class="rounded-full px-2.5 py-1 text-center text-[10px] font-semibold {{ $statusBadgeClass }}">{{ $status->label() }}</span>
+                            <span class="rounded-full px-2.5 py-1 text-center text-xs font-semibold {{ $statusBadgeClass }}">{{ $status->label() }}</span>
                         @else
                         <button type="button" wire:click.stop="cycleStatus({{ $task->id }})"
-                            class="flex items-center justify-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold {{ $statusBadgeClass }}"
+                            class="flex items-center justify-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold {{ $statusBadgeClass }}"
                             title="Clique para avançar o status">
                                 <span class="h-1.5 w-1.5 rounded-full {{ $statusDotClass }}"></span>
                                 {{ $status->label() }}
@@ -1518,36 +1451,35 @@
                     </div>
                 </article>
             @empty
-                <div class="col-span-full py-12 flex flex-col items-center justify-center opacity-50">
+                <div class="col-span-full py-12 flex flex-col items-center justify-center text-muted-foreground">
                     <i class="ph ph-files text-4xl mb-2"></i>
                     <p class="text-sm font-medium">Nenhuma tarefa encontrada.</p>
+                    @if ($search !== '' || $quickFilter !== 'total' || $filterStatuses !== [] || $filterCategoryId !== '' || $filterAssigneeId !== '' || $filterUrgent !== '')
+                        <button type="button" wire:click="clearFilters" class="mt-3 rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground hover:bg-accent">Mostrar todas as tarefas</button>
+                    @endif
                 </div>
             @endforelse
         </div>
 
         @if ($tasks->hasPages())
             <div class="mt-6">
-                {{ $tasks->links() }}
+                {{ $tasks->links('vendor.pagination.tasks') }}
             </div>
         @endif
     </main>
 
-    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-2 transition-opacity motion-reduce:transition-none sm:p-4"
-         x-show="modalOpen"
-         :inert="!modalOpen"
-         x-on:click.self="closeTaskModal()"
-         x-transition.opacity.duration.200ms
-         x-cloak>
-        
-        <div class="flex h-[calc(100dvh-1rem)] max-h-[726px] w-full max-w-6xl transform flex-col overflow-hidden rounded-shadcn border border-border bg-background text-foreground shadow-lg transition-[opacity,transform] motion-reduce:transition-none sm:h-[calc(100dvh-2rem)]"
-         x-show="modalOpen"
-         x-transition:enter="dialog-enter"
-         x-transition:enter-start="dialog-offset"
-         x-transition:leave="dialog-leave"
-         x-transition:leave-end="dialog-offset">
+    @endif
+
+    @if ($creatingTask || $form->taskId)
+    <dialog wire:ignore.self wire:key="task-editor-{{ $form->taskId ?? 'new' }}" aria-labelledby="task-editor-title"
+        x-init="$el.showModal(); $nextTick(() => $el.querySelector('label[for=task-title]')?.scrollIntoView({ block: 'nearest' }))"
+        x-on:cancel.prevent="closeTaskModal()" x-on:keydown.escape.stop
+        x-on:click.self="closeTaskModal()"
+        class="fixed inset-0 m-auto h-[calc(100dvh-1rem)] max-h-[726px] w-[calc(100vw-1rem)] max-w-6xl overflow-hidden rounded-shadcn border border-border bg-background p-0 text-foreground shadow-md backdrop:bg-black/80 sm:h-[calc(100dvh-2rem)]">
+        <div class="flex h-full w-full flex-col overflow-hidden">
             @if ($isPublicVisitor)
                 <div class="flex items-center justify-between gap-4 border-b border-border px-4 py-3 sm:px-6">
-                    <h2 class="text-sm font-semibold">Detalhes da tarefa</h2>
+                    <h2 id="task-editor-title" tabindex="-1" autofocus class="text-sm font-semibold">Detalhes da tarefa</h2>
                     <button type="button" x-on:click="closeTaskModal()" aria-label="Fechar tarefa" class="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
                         <i class="ph ph-x text-xl" aria-hidden="true"></i>
                     </button>
@@ -1580,47 +1512,31 @@
 
             <div class="flex shrink-0 flex-col items-stretch gap-2 border-b border-border px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
                 <div class="flex min-w-0 items-center gap-2">
-                    <h2 class="truncate text-base font-semibold tracking-tight text-foreground sm:text-lg"
-                        x-text="mode === 'create' ? 'Nova Tarefa' : 'Editar Tarefa - ' + '{{ $form->taskId }}'"></h2>
+                    <h2 id="task-editor-title" class="truncate text-base font-semibold tracking-tight text-foreground sm:text-lg">
+                        {{ $form->taskId ? 'Editar Tarefa - '.$form->taskId : 'Nova Tarefa' }}
+                    </h2>
                 </div>
                 <div class="flex min-w-0 items-center justify-end gap-1 sm:gap-2">
-                    <div class="relative min-w-0 flex-1 sm:flex-none" x-data="{ open: false }" x-on:click.outside="open = false">
-                        <button type="button" x-on:click="open = !open" aria-label="Selecionar responsáveis"
-                            class="flex h-8 w-full min-w-0 items-center gap-1.5 rounded-md border border-input bg-muted/40 px-2.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-52">
-                            <i class="ph ph-user-circle-plus text-base" aria-hidden="true"></i>
-                            <span class="truncate">{{ count($form->assigneeIds) > 0 ? optional($users->firstWhere('id', (int) $form->assigneeIds[0]))->name.(count($form->assigneeIds) > 1 ? ' +'.(count($form->assigneeIds) - 1) : '') : 'Responsáveis' }}</span>
-                            <i class="ph ph-caret-down text-[10px]" aria-hidden="true"></i>
-                        </button>
-                        <div x-show="open" x-cloak x-transition.opacity.scale.98.origin.top.duration.180ms class="absolute left-0 z-50 mt-1 w-[min(16rem,calc(100vw-2.5rem))] rounded-md border border-border bg-popover p-1.5 text-popover-foreground shadow-md sm:left-auto sm:right-0 sm:w-64">
-                            <p class="px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Designar usuários</p>
-                            <div class="max-h-[clamp(4rem,calc(100dvh-10rem),12rem)] overflow-y-auto custom-scrollbar">
-                                @forelse ($creatingTask || $form->taskId ? $users : [] as $user)
-                                    <button type="button" wire:click.stop="toggleAssignee({{ $user->id }})" class="flex w-full items-center gap-2 rounded-sm px-2 py-2 text-left text-xs transition-colors hover:bg-accent">
-                                        <span class="min-w-0 flex-1 truncate">{{ $user->name }}</span>
-                                        @if (in_array($user->id, array_map('intval', $form->assigneeIds), true))<i class="ph ph-check text-sm" aria-hidden="true"></i>@endif
-                                    </button>
-                                @empty
-                                    <p class="px-2 py-3 text-xs text-muted-foreground">Nenhum usuário vinculado à equipe.</p>
-                                @endforelse
-                            </div>
-                        </div>
+                    <div class="min-w-0 flex-1 sm:max-w-52">
+                        <x-assignee-select id="editor-assignees" picker="editor" :members="$users" :selected="$form->assigneeIds"
+                            :options="$assigneePicker === 'editor' ? $assigneeOptions : null" />
                     </div>
-                    <button type="button" x-on:click="modalView = 'attachments'; if ($wire.historyOpen) $wire.closeHistory()" aria-label="Exibir arquivos da tarefa"
+                    <button type="button" x-on:click="modalView = 'attachments'; if ($wire.historyOpen) $wire.closeHistory()" aria-label="{{ $form->taskId ? 'Exibir arquivos da tarefa' : 'Salve a tarefa para anexar arquivos' }}"
                         :class="modalView === 'attachments' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'"
-                        class="flex h-8 w-8 items-center justify-center rounded-md transition-colors"
-                        title="Arquivos da tarefa">
+                        class="flex h-10 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-md transition-colors"
+                        title="{{ $form->taskId ? 'Arquivos da tarefa' : 'Salve a tarefa para anexar arquivos' }}">
                         <i class="ph ph-files text-xl"></i>
                     </button>
                     <button type="button" x-on:click="modalView = 'details'; if ($wire.historyOpen) $wire.closeHistory()" aria-label="Exibir detalhes da tarefa"
                         :class="modalView === 'details' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'"
-                        class="flex h-8 w-8 items-center justify-center rounded-md transition-colors"
+                        class="flex h-10 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-md transition-colors"
                         title="Detalhes da Tarefa">
                         <i class="ph ph-info text-2xl"></i>
                     </button>
-                    <button type="button" x-on:click="modalView = 'history'; $wire.openHistory()" aria-label="Exibir histórico da tarefa"
-                        class="flex h-8 w-8 items-center justify-center rounded-md transition-colors"
+                    <button type="button" x-on:click="modalView = 'history'; $wire.openHistory()" aria-label="{{ $form->taskId ? 'Exibir histórico da tarefa' : 'Salve a tarefa para consultar o histórico' }}"
+                        class="flex h-10 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-md transition-colors"
                         :class="modalView === 'history' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'"
-                        title="Histórico de Alterações">
+                        title="{{ $form->taskId ? 'Histórico de alterações' : 'Salve a tarefa para consultar o histórico' }}">
                         <i class="ph ph-clock-counter-clockwise text-2xl"></i>
                     </button>
                     @if (auth()->user()->isAdmin() && $form->taskId)
@@ -1633,13 +1549,13 @@
                             })"
                             wire:loading.attr="disabled" wire:target="delete"
                             aria-label="Excluir tarefa" title="Excluir tarefa"
-                            class="flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
+                            class="flex h-10 sm:h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
                             <i class="ph ph-trash text-lg" aria-hidden="true"></i>
                             <span class="hidden sm:inline">Excluir tarefa</span>
                         </button>
                     @endif
                     <div class="mx-1 h-4 w-px bg-border"></div>
-                    <button type="button" x-on:click="closeTaskModal()" aria-label="Fechar tarefa" class="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground">
+                    <button type="button" x-on:click="closeTaskModal()" aria-label="Fechar tarefa" class="flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground">
                         <i class="ph ph-x text-2xl"></i>
                     </button>
                 </div>
@@ -1687,31 +1603,32 @@
                     @endif
 
                     <div>
-                        <label class="mb-1.5 block text-xs font-medium text-foreground">Título da tarefa</label>
-                        <input wire:model="form.title" type="text" placeholder="Ex: Reparo de calçada"
+                        <label for="task-title" class="mb-1.5 block scroll-mt-4 text-xs font-medium text-foreground">Título da tarefa</label>
+                        <input id="task-title" autofocus wire:model="form.title" type="text" placeholder="Ex: Reparo de calçada"
                             data-testid="task-title-input"
                             class="h-9 w-full rounded-md border border-input bg-muted/50 px-3 text-sm shadow-sm outline-none placeholder:text-muted-foreground">
                         @error('form.title') <span class="mt-1 block text-xs text-red-500">{{ $message }}</span> @enderror
                     </div>
 
                     <div>
-                        <label class="mb-1.5 block text-xs font-medium text-foreground">Localização</label>
-                        <input wire:model="form.location" type="text" placeholder="Nome da rua, bairro ou praça"
+                        <label for="task-location" class="mb-1.5 block text-xs font-medium text-foreground">Localização</label>
+                        <input id="task-location" wire:model="form.location" type="text" placeholder="Nome da rua, bairro ou praça"
                             class="h-9 w-full rounded-md border border-input bg-muted/50 px-3 text-sm shadow-sm outline-none placeholder:text-muted-foreground">
                         @error('form.location') <span class="mt-1 block text-xs text-red-500">{{ $message }}</span> @enderror
                     </div>
 
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                         <div>
-                            <label class="mb-1.5 block text-xs font-medium text-foreground">Categoria</label>
-                            <div class="relative" x-data="{ open: false }" x-on:click.outside="open = false">
-                                <button type="button" data-field x-on:click="open = !open" x-bind:aria-expanded="open" :disabled="Boolean(checklist.settled)"
+                            <label for="task-category" class="mb-1.5 block text-xs font-medium text-foreground">Categoria</label>
+                            <div class="relative" x-data="{ open: false }" x-on:click.outside="open = false"
+                                x-on:keydown.escape="if (open) { $event.preventDefault(); $event.stopPropagation(); open = false; $refs.trigger.focus() }">
+                                <button id="task-category" type="button" data-field x-ref="trigger" x-on:click="open = !open" x-bind:aria-expanded="open" :disabled="Boolean(checklist.settled)"
                                     class="flex h-9 w-full items-center gap-2 rounded-md border border-input bg-muted/50 px-3 text-left text-sm shadow-sm outline-none transition-colors hover:bg-accent/50">
                                     <i class="ph ph-tag text-sm text-muted-foreground" aria-hidden="true"></i>
                                     <span class="min-w-0 flex-1 truncate">{{ optional($categories->firstWhere('id', (int) $form->categoryId))->name ?? 'Selecione uma categoria' }}</span>
                                     <i class="ph ph-caret-down text-xs text-muted-foreground transition-transform" :class="open ? 'rotate-180' : ''" aria-hidden="true"></i>
                                 </button>
-                                <div x-show="open" x-cloak x-transition.opacity.scale.98.origin.top.duration.180ms class="absolute z-40 mt-1 max-h-52 w-full overflow-y-auto rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md custom-scrollbar">
+                                <div x-show="open" x-cloak x-transition.opacity.scale.98.origin.top.duration.180ms class="absolute z-40 mt-1 max-h-52 w-full overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md custom-scrollbar">
                                     @foreach($categories as $category)
                                         <button type="button" wire:click="$set('form.categoryId', {{ $category->id }})" x-on:click="open = false" :disabled="Boolean(checklist.settled)"
                                             class="flex w-full items-center justify-between rounded-sm px-2.5 py-2 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground">
@@ -1759,7 +1676,7 @@
                                     <span class="text-xs text-muted-foreground">Destaca esta tarefa no painel.</span>
                                 </div>
                             </div>
-                            <div class="flex h-5 w-5 items-center justify-center rounded-sm border transition-colors"
+                            <div class="flex h-5 w-5 items-center justify-center rounded-checkbox border transition-colors"
                                  :class="$wire.form.isUrgent ? 'border-red-600 bg-red-600 text-white shadow-sm' : 'border-zinc-950 bg-zinc-950 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'">
                                 <i class="ph ph-check text-[10px] font-bold" x-show="$wire.form.isUrgent"></i>
                             </div>
@@ -1767,14 +1684,19 @@
                     </label>
 
                     <div>
-                        <label class="mb-1.5 block text-xs font-medium text-foreground">Observação</label>
-                        <textarea wire:model="form.observation" rows="3" placeholder="Informações extras..."
+                        <label for="task-observation" class="mb-1.5 block text-xs font-medium text-foreground">Observação</label>
+                        <textarea id="task-observation" wire:model="form.observation" rows="3" placeholder="Informações extras..."
                             class="block w-full resize-none rounded-md border border-input bg-muted/50 px-3 py-2 text-sm shadow-sm outline-none placeholder:text-muted-foreground"></textarea>
                     </div>
 
                     <div>
                         <label class="mb-1.5 block text-xs font-medium text-foreground">
                             Status
+                            @if ($form->taskId)
+                                <span class="ml-2 font-normal text-muted-foreground" role="status"
+                                    x-data="{ saved: false }" x-on:task-status-updated.window="saved = true"
+                                    x-text="saved ? 'Status atualizado!' : 'Salvo automaticamente'">Salvo automaticamente</span>
+                            @endif
                         </label>
 
                         <div class="grid grid-cols-1 gap-2 sm:grid-cols-3" role="group" aria-label="Status da tarefa">
@@ -1815,7 +1737,7 @@
                     <div class="flex items-center justify-between gap-3 mb-2 shrink-0">
                         <div>
                             <label class="block text-sm font-semibold tracking-tight text-foreground">Checklist</label>
-                            <p class="mt-0.5 text-xs text-muted-foreground">Etapas de execução da tarefa</p>
+                            <p class="mt-0.5 text-xs text-muted-foreground">{{ $form->taskId ? 'Alterações salvas automaticamente' : 'As etapas serão salvas ao criar a tarefa.' }}</p>
                         </div>
                         <span class="text-[11px] font-medium text-muted-foreground" x-text="checklist.items.length + (checklist.items.length === 1 ? ' item' : ' itens')"></span>
                     </div>
@@ -1837,7 +1759,7 @@
                                     class="flex min-w-0 flex-1 items-center gap-3 p-2.5 text-left"
                                     :aria-pressed="item.is_completed"
                                     :aria-label="'Alternar conclusão de ' + item.label">
-                                    <span class="flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-sm border border-primary transition-colors"
+                                    <span class="flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-checkbox border border-primary transition-colors"
                                         :class="item.is_completed ? 'bg-primary text-primary-foreground' : 'bg-background'">
                                         <i x-show="item.is_completed" x-transition.scale.85.duration.180ms class="ph ph-check text-[10px]" aria-hidden="true"></i>
                                     </span>
@@ -1874,13 +1796,21 @@
                 </div>
 
                 <div class="shrink-0 border-t border-border bg-background px-4 py-3 sm:px-5 sm:py-4 lg:col-start-1 lg:row-start-2 lg:px-6">
+                    <p class="mb-2 text-xs text-muted-foreground">
+                        @if ($form->taskId)
+                            Cancelar descarta os campos em edição. Status e checklist são mantidos.
+                            <span x-show="checklist.draft.trim()" role="status">A etapa digitada será adicionada ao fechar.</span>
+                        @else
+                            Arquivos e histórico ficam disponíveis após criar a tarefa.
+                        @endif
+                    </p>
                     <div class="flex gap-3">
                         <button type="button" x-on:click="closeTaskModal()"
-                            class="min-h-9 flex-1 rounded-md border border-input bg-background px-3 py-1.5 text-sm font-medium shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground sm:px-4">
+                            class="min-h-10 flex-1 rounded-md border border-input bg-background px-3 py-1.5 text-sm font-medium shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground sm:px-4">
                             Cancelar
                         </button>
                         <button type="submit" :disabled="Boolean(checklist.settled)"
-                            class="min-h-9 flex-1 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90 disabled:opacity-50 sm:px-4">
+                            class="min-h-10 flex-1 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90 disabled:opacity-50 sm:px-4">
                             <span x-text="mode === 'create' ? 'Criar Tarefa' : 'Salvar Alterações'"></span>
                         </button>
                     </div>
@@ -2090,7 +2020,7 @@
                             </li>
                         @endforelse
                     </ul>
-                    {{ $history->links() }}
+                    {{ $history->links('vendor.pagination.tasks') }}
                     @elseif ($form->taskId)
                         <p role="status" class="loading-status text-sm text-muted-foreground">Carregando histórico…</p>
                     @else
@@ -2101,7 +2031,8 @@
             </form>
             @endif
         </div>
-    </div>
+    </dialog>
+    @endif
     <style>
         .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
         .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }

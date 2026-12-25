@@ -10,19 +10,36 @@ use App\Domain\Users\Exceptions\UserNotFound;
 use App\Models\Task;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class EloquentUserRepository implements UserRepository
 {
-    public function listForTeam(int $teamId): Collection
+    /** @return Builder<User> */
+    private function teamMembers(int $teamId): Builder
     {
         return User::query()
             ->where(fn ($query) => $query->where('team_id', $teamId)
                 ->orWhereHas('additionalTeams', fn ($teams) => $teams->whereKey($teamId)))
             ->orderBy('name')
-            ->orderBy('id')
+            ->orderBy('id');
+    }
+
+    public function listForTeam(int $teamId, ?array $ids = null): Collection
+    {
+        return $this->teamMembers($teamId)
+            ->when(is_array($ids), fn ($query) => $query->whereKey($ids))
             ->get(['id', 'name', 'email', 'team_id', 'is_admin']);
+    }
+
+    public function searchForTeam(int $teamId, string $search): LengthAwarePaginator
+    {
+        $term = mb_strtolower(trim($search));
+
+        return $this->teamMembers($teamId)
+            ->when($term !== '', fn ($query) => $query->whereRaw('LOWER(name) LIKE ?', ["%{$term}%"]))
+            ->paginate(20, ['id', 'name'], 'assigneesPage');
     }
 
     public function listAll(string $search = '', int $perPage = 20): LengthAwarePaginator

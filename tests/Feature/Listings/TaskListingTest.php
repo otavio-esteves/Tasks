@@ -20,6 +20,48 @@ class TaskListingTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_assignee_picker_pages_searches_and_keeps_selected_members_in_scope(): void
+    {
+        $team = Team::factory()->create();
+        $user = User::factory()->forTeam($team)->create();
+        User::factory()->forTeam($team)->count(22)->create(['name' => 'Ana']);
+        $member = User::factory()->forTeam($team)->create(['name' => 'Zuleica']);
+        User::factory()->create(['name' => 'Zuleica de outra equipe']);
+
+        Livewire::actingAs($user)->test(TaskManager::class, ['team' => $team])
+            ->assertViewHas('assigneeOptions', null)
+            ->call('openAssigneePicker', 'filter')
+            ->assertViewHas('assigneeOptions', fn ($items) => $items->count() === 20 && $items->total() === 24)
+            ->assertDontSee('Zuleica')
+            ->call('nextPage', 'assigneesPage')->assertSee('Zuleica')
+            ->set('assigneeSearch', 'zuleica')
+            ->assertSet('paginators.assigneesPage', 1)
+            ->assertDontSee('Zuleica de outra equipe')
+            ->call('selectAssignee', $member->id)
+            ->assertSet('filterAssigneeId', (string) $member->id)
+            ->assertSee('Zuleica')
+            ->call('openCreate')->call('openAssigneePicker', 'editor')
+            ->call('toggleAssignee', $member->id)
+            ->set('assigneeSearch', 'Ana')->assertSee('Zuleica')
+            ->assertSet('form.assigneeIds', [$member->id]);
+    }
+
+    public function test_empty_search_can_be_cleared_and_overdue_labels_respect_status_and_due_date(): void
+    {
+        $team = Team::factory()->create();
+        $user = User::factory()->forTeam($team)->create();
+        $category = Category::factory()->for($team)->create();
+        Task::factory()->forCategory($category)->create(['due_date' => today()->subDay(), 'status' => TaskStatus::Pending]);
+        Task::factory()->forCategory($category)->create(['due_date' => today(), 'status' => TaskStatus::Pending]);
+        Task::factory()->forCategory($category)->create(['due_date' => today()->subDay(), 'status' => TaskStatus::Completed]);
+
+        $panel = Livewire::actingAs($user)->test(TaskManager::class, ['team' => $team])
+            ->set('search', 'inexistente')->assertSee('Mostrar todas as tarefas')
+            ->call('clearFilters')->assertSet('search', '')
+            ->assertViewHas('tasks', fn ($tasks) => $tasks->total() === 3);
+        $this->assertSame(2, substr_count($panel->html(), '>Vencida</span>'));
+    }
+
     public function test_indicator_dates_only_filter_the_time_series(): void
     {
         $team = Team::factory()->create();
@@ -46,9 +88,11 @@ class TaskListingTest extends TestCase
             ->call('selectPanel', 'announcements')->assertDontSee($member->name)
             ->assertViewHas('users', fn ($users) => $users->isEmpty())
             ->call('selectPanel', 'my-work')->assertDontSee($member->name)
-            ->call('openCreate')->assertSee($member->name)
+            ->call('openCreate')->assertDontSee($member->name)
+            ->call('openAssigneePicker', 'editor')->assertSee($member->name)
             ->call('closeModal')->assertDontSee($member->name)
-            ->call('selectPanel', 'reports')->assertSee($member->name)
+            ->call('selectPanel', 'reports')->assertDontSee($member->name)
+            ->call('openAssigneePicker', 'report')->assertSee($member->name)
             ->call('selectPanel', 'documents')->assertDontSee($member->name);
     }
 
@@ -519,7 +563,8 @@ class TaskListingTest extends TestCase
             ->set('indicatorEndDate', '2025-03-03')
             ->set('filterCategoryId', (string) $category->id)
             ->assertSee('Andamento e conclusão')
-            ->assertSee('33,3%');
+            ->assertSeeHtml('x-if="showData"')
+            ->assertSee('33.3', false);
     }
 
     public function test_indicator_period_accepts_366_daily_points_and_rejects_larger_ranges(): void

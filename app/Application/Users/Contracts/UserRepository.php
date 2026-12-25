@@ -10,7 +10,10 @@ use Illuminate\Support\Collection;
 interface UserRepository
 {
     /** @return Collection<int, User> */
-    public function listForTeam(int $teamId): Collection;
+    public function listForTeam(int $teamId, ?array $ids = null): Collection;
+
+    /** @return LengthAwarePaginator<int, User> */
+    public function searchForTeam(int $teamId, string $search): LengthAwarePaginator;
 
     /** @return LengthAwarePaginator<int, User> */
     public function listAll(string $search = '', int $perPage = 20): LengthAwarePaginator;

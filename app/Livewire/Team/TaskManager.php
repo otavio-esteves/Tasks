@@ -73,6 +73,11 @@ class TaskManager extends Component
     public bool $creatingTask = false;
 
     #[Locked]
+    public ?string $assigneePicker = null;
+
+    public string $assigneeSearch = '';
+
+    #[Locked]
     public array $originalTask = [];
 
     #[Locked]
@@ -144,6 +149,55 @@ class TaskManager extends Component
     public function updatingSearch(): void
     {
         $this->resetPage();
+    }
+
+    public function openAssigneePicker(string $picker): void
+    {
+        $this->authorize('viewAny', [Task::class, $this->team]);
+        if ($picker === 'editor') {
+            $this->authorize('editAny', [Task::class, $this->team]);
+        } elseif ($picker === 'report') {
+            $this->authorize('viewReport', [Task::class, $this->team]);
+        } elseif ($picker !== 'filter') {
+            return;
+        }
+
+        $this->assigneePicker = $picker;
+        $this->assigneeSearch = '';
+        $this->resetPage('assigneesPage');
+    }
+
+    public function updatingAssigneeSearch(): void
+    {
+        $this->resetPage('assigneesPage');
+    }
+
+    public function closeAssigneePicker(): void
+    {
+        $this->reset(['assigneePicker', 'assigneeSearch']);
+    }
+
+    public function selectAssignee(?int $id, EnsureAssigneesBelongToTeam $validator): void
+    {
+        $this->authorize('viewAny', [Task::class, $this->team]);
+        if ($id !== null) {
+            try {
+                $validator->handle($this->team->id, [$id]);
+            } catch (InvalidTaskAssignees) {
+                $this->closeAssigneePicker();
+
+                return;
+            }
+        }
+
+        if ($this->assigneePicker === 'report') {
+            $this->authorize('viewReport', [Task::class, $this->team]);
+            $this->reportAssigneeId = (string) $id;
+        } elseif ($this->assigneePicker === 'filter') {
+            $this->updatingFilterAssigneeId();
+            $this->filterAssigneeId = (string) $id;
+        }
+        $this->closeAssigneePicker();
     }
 
     public function updatingFilterCategoryId(): void
@@ -704,12 +758,13 @@ class TaskManager extends Component
         $this->authorize('create', [Task::class, $this->team]);
         $this->resetForm();
         $this->creatingTask = true;
+        $this->dispatch('open-task-modal', mode: 'create', view: 'details');
     }
 
     public function resetForm(): void
     {
         $this->form->reset();
-        $this->reset(['pendingAttachments', 'originalTask', 'historyOpen', 'creatingTask']);
+        $this->reset(['pendingAttachments', 'originalTask', 'historyOpen', 'creatingTask', 'assigneePicker', 'assigneeSearch']);
         $this->resetValidation();
         $this->resetPage('taskHistoryPage');
     }
@@ -796,7 +851,8 @@ class TaskManager extends Component
 
     public function clearFilters(): void
     {
-        $this->reset(['filterAssigneeId', 'filterCategoryId', 'filterStatus', 'filterStatuses', 'filterUrgent']);
+        $this->reset(['search', 'filterAssigneeId', 'filterCategoryId', 'filterStatus', 'filterStatuses', 'filterUrgent']);
+        $this->closeAssigneePicker();
         $this->quickFilter = 'total';
         $this->resetPage();
     }
@@ -812,6 +868,7 @@ class TaskManager extends Component
     public function selectPanel(string $panel, bool $resetIndicators = false): void
     {
         $this->authorize('viewAny', [Task::class, $this->team]);
+        $this->closeAssigneePicker();
         $panels = session()->get('public_access_authenticated')
             ? ['tasks', 'announcements', 'documents', 'indicators']
             : ['tasks', 'my-work', 'announcements', 'documents', 'indicators', 'reports'];
@@ -876,6 +933,18 @@ class TaskManager extends Component
         $this->notificationCount = $countNotifications->handle($currentUser, $isPublicVisitor);
         $needsEditor = ! $isPublicVisitor && ($this->creatingTask || $this->form->taskId !== null);
         $needsFilters = in_array($this->activePanel, ['tasks', 'indicators'], true);
+        $ids = $needsEditor ? $this->form->assigneeIds : [];
+        if ($needsFilters && $this->filterAssigneeId !== '') {
+            $ids[] = (int) $this->filterAssigneeId;
+        }
+        if ($this->activePanel === 'reports' && $this->reportAssigneeId !== '') {
+            $ids[] = (int) $this->reportAssigneeId;
+        }
+        foreach ($history ?? [] as $entry) {
+            $changes = $entry['metadata']['assignee_ids'] ?? [];
+            $ids = [...$ids, ...($changes['from'] ?? []), ...($changes['to'] ?? [])];
+        }
+        $ids = array_unique(array_map('intval', $ids));
 
         return view('livewire.team.task-manager', [
             'history' => $history,
@@ -888,9 +957,8 @@ class TaskManager extends Component
             'categories' => $needsFilters || $needsEditor ? $this->team->categories : collect(),
             'statusOptions' => TaskStatus::cases(),
             'teams' => $isPublicVisitor ? collect([$this->team]) : $listTeamOptions->handle(),
-            'users' => $needsFilters || $needsEditor || $this->activePanel === 'reports'
-                ? $listTeamUsers->handle($this->team->id)
-                : collect(),
+            'users' => $ids === [] ? collect() : $listTeamUsers->handle($this->team->id, $ids),
+            'assigneeOptions' => $this->assigneePicker === null ? null : $listTeamUsers->search($this->team->id, $this->assigneeSearch),
             'isPublicVisitor' => $isPublicVisitor,
         ])->layout('layouts.app');
     }
@@ -947,6 +1015,7 @@ class TaskManager extends Component
         $this->authorize('editAny', [Task::class, $this->team]);
 
         $item = $this->form->checklistItems[$index] ?? null;
+        $hadErrors = $this->getErrorBag()->isNotEmpty();
         if ($this->form->taskId) {
             $itemId ??= $item['id'] ?? null;
             if ($itemId === null) {
@@ -967,6 +1036,11 @@ class TaskManager extends Component
             $this->form->checklistItems[$index]['is_completed'] = ! ($item['is_completed'] ?? false);
         } else {
             return false;
+        }
+
+        // Alpine usa o estado atualizado do formulário. Indicadores e histórico precisam do novo HTML.
+        if ($this->activePanel === 'tasks' && ! $this->historyOpen && ! $hadErrors) {
+            $this->skipRender();
         }
 
         return true;

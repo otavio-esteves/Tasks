@@ -32,9 +32,7 @@
             @endif
 
             <!-- Page Content -->
-            <main>
-                {{ $slot }}
-            </main>
+            {{ $slot }}
         </div>
 
         <x-confirmation-dialog />

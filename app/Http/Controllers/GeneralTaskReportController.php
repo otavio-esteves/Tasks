@@ -27,10 +27,10 @@ class GeneralTaskReportController extends Controller
             'chart_style' => ['nullable', 'in:lines,columns,pie'],
         ]);
 
-        $users = $listTeamUsers->handle($team->id);
         $assigneeId = isset($validated['assignee_id']) ? (int) $validated['assignee_id'] : null;
+        $assignee = $assigneeId === null ? null : $listTeamUsers->handle($team->id, [$assigneeId])->first();
 
-        if ($assigneeId !== null && ! $users->contains('id', $assigneeId)) {
+        if ($assigneeId !== null && $assignee === null) {
             abort(404);
         }
 
@@ -50,7 +50,7 @@ class GeneralTaskReportController extends Controller
         return view('reports.general', [
             'team' => $team,
             'report' => $report,
-            'assignee' => $assigneeId === null ? null : $users->firstWhere('id', $assigneeId),
+            'assignee' => $assignee,
             'startDate' => $validated['start_date'] ?? null,
             'endDate' => $validated['end_date'] ?? null,
             'chartStyle' => $validated['chart_style'] ?? 'lines',

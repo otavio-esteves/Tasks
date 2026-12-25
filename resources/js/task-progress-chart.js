@@ -21,6 +21,37 @@ document.addEventListener('alpine:init', () => {
         }
 
         return {
+            periods,
+            showData: false,
+            pageSize: 24,
+            offset: Math.max(0, periods.length - 24),
+            maximum: Math.max(1, ...periods.map(period => period.value)),
+            get lastOffset() {
+                return Math.max(0, periods.length - this.pageSize);
+            },
+            get visiblePeriods() {
+                return periods.slice(this.offset, this.offset + this.pageSize);
+            },
+            get rangeLabel() {
+                const visible = this.visiblePeriods;
+                return visible.length ? this.formatDate(visible[0].date) + ' – ' + this.formatDate(visible.at(-1).date) : '';
+            },
+            formatDate(date) {
+                return dateFormat.format(new Date(date));
+            },
+            formatPercentage(value) {
+                return value === null ? '—' : value.toFixed(1).replace('.', ',') + '%';
+            },
+            moveColumns(direction) {
+                this.offset = Math.min(this.lastOffset, Math.max(0, this.offset + direction * this.pageSize));
+                this.$refs.periodScroller.scrollLeft = 0;
+            },
+            showRecent() {
+                this.offset = this.lastOffset;
+                this.$nextTick(() => {
+                    this.$refs.periodScroller.scrollLeft = this.$refs.periodScroller.scrollWidth;
+                });
+            },
             async draw() {
                 if (chart || loading) return;
 
