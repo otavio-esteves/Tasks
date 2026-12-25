@@ -6,7 +6,6 @@ use App\Application\Categories\Contracts\CategoryRepository;
 use App\Application\Categories\Data\CategoryMutationData;
 use App\Application\Categories\Data\UpdateCategoryData;
 use App\Domain\Categories\DefaultChecklists;
-use App\Domain\Categories\Exceptions\CategoryHasActiveTasks;
 use App\Domain\Categories\Exceptions\CategorySlugAlreadyExists;
 use App\Models\Category;
 use Illuminate\Support\Str;
@@ -29,12 +28,6 @@ class SaveCategory
 
         if ($data->defaultChecklist !== null) {
             DefaultChecklists::validate($data->defaultChecklist);
-        }
-
-        if ($category !== null
-            && $category->team_id !== $data->teamId
-            && $this->categories->hasActiveTasks($category)) {
-            throw CategoryHasActiveTasks::preventsMoving();
         }
 
         if ($this->categories->slugExistsForTeam($data->teamId, $slug, $category?->id)) {

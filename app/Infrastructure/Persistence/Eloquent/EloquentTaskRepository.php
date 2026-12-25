@@ -8,8 +8,11 @@ use App\Application\Tasks\Data\ChecklistItemData;
 use App\Application\Tasks\Data\CreateTaskData;
 use App\Application\Tasks\Data\IndicatorPeriodData;
 use App\Application\Tasks\Data\TaskListResult;
+use App\Application\Tasks\Data\TaskMutationData;
 use App\Application\Tasks\Data\TaskReportResult;
 use App\Application\Tasks\Data\UpdateTaskData;
+use App\Application\Tasks\Validators\EnsureAssigneesBelongToTeam;
+use App\Application\Tasks\Validators\EnsureCategoryBelongsToTeam;
 use App\Domain\Tasks\Exceptions\ChecklistItemRemoved;
 use App\Domain\Tasks\Exceptions\TaskNotFound;
 use App\Domain\Tasks\Exceptions\TaskReportTooLarge;
@@ -27,9 +30,28 @@ use Illuminate\Support\Facades\DB;
 
 class EloquentTaskRepository implements TaskRepository
 {
+    public function __construct(
+        private readonly EnsureCategoryBelongsToTeam $ensureCategoryBelongsToTeam,
+        private readonly EnsureAssigneesBelongToTeam $ensureAssigneesBelongToTeam,
+    ) {}
+
+    private function validateLinksForWrite(int $teamId, TaskMutationData $data, ?UpdateTaskData $original = null): void
+    {
+        // Transferências bloqueiam os mesmos registros antes de consultar as tarefas.
+        if ($original === null || $data->categoryId !== $original->categoryId) {
+            $this->ensureCategoryBelongsToTeam->handle($teamId, $data->categoryId);
+        }
+
+        if ($data->assigneeIds !== [] && ($original === null || $data->assigneeIds !== $original->assigneeIds)) {
+            User::query()->whereKey($data->assigneeIds)->orderBy('id')->sharedLock()->get(['id']);
+            $this->ensureAssigneesBelongToTeam->handle($teamId, $data->assigneeIds);
+        }
+    }
+
     public function createForTeam(int $teamId, int $userId, CreateTaskData $data): Task
     {
         return DB::transaction(function () use ($teamId, $userId, $data): Task {
+            $this->validateLinksForWrite($teamId, $data);
             $task = Task::create([
                 ...$data->toPersistenceArray(),
                 'team_id' => $teamId,
@@ -70,6 +92,7 @@ class EloquentTaskRepository implements TaskRepository
         ?UpdateTaskData $original = null,
     ): Task {
         return DB::transaction(function () use ($task, $userId, $data, $writeChecklist, $checklistChange, $original): Task {
+            $this->validateLinksForWrite($task->team_id, $data, $original);
             $task = $this->lockTask($task);
             if ($original !== null) {
                 $data = $data->mergeChanges($original, UpdateTaskData::fromTask($task, includeChecklist: false));

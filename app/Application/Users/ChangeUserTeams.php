@@ -22,8 +22,7 @@ class ChangeUserTeams
 
         $teamIds = array_values(array_unique($teamIds));
 
-        if ((! $user->isAdmin() && $teamIds === [])
-            || collect($teamIds)->contains(fn (int $teamId): bool => $this->teams->findById($teamId) === null)) {
+        if (collect($teamIds)->contains(fn (int $teamId): bool => $this->teams->findById($teamId) === null)) {
             throw new InvalidUserTeam;
         }
 

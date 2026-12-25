@@ -3,7 +3,6 @@
 namespace App\Application\Categories;
 
 use App\Application\Categories\Contracts\CategoryRepository;
-use App\Domain\Categories\Exceptions\CategoryHasActiveTasks;
 
 class DeleteCategory
 {
@@ -15,10 +14,6 @@ class DeleteCategory
     public function handle(int $categoryId): void
     {
         $category = $this->getCategory->handle($categoryId);
-
-        if ($this->categories->hasActiveTasks($category)) {
-            throw CategoryHasActiveTasks::preventsDeletion();
-        }
 
         $this->categories->delete($category);
     }

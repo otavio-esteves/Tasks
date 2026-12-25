@@ -221,14 +221,14 @@ No Livewire, o projeto hoje usa o trait:
 ### Criação
 
 - `TaskManager` cria `CreateTaskData`;
-- `CreateTask` valida categoria com `EnsureCategoryBelongsToTeam`;
-- repositório persiste Tarefa e checklist.
+- o repositório bloqueia a categoria e os usuários em ordem de ID antes da escrita;
+- `EnsureCategoryBelongsToTeam` e `EnsureAssigneesBelongToTeam` validam os vínculos dentro da transação que persiste a tarefa, o checklist e os responsáveis.
 
 ### Edição
 
 - `GetTask` carrega sempre por equipe;
 - `UpdateTaskData::fromTask(...)` preenche a tela;
-- `UpdateTask` revalida a categoria e atualiza o registro.
+- `UpdateTask` delega ao repositório a validação dos vínculos alterados e a atualização do registro na mesma transação.
 
 ### Exclusão
 

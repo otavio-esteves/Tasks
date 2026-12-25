@@ -4,7 +4,9 @@ namespace App\Infrastructure\Persistence\Eloquent;
 
 use App\Application\Users\Contracts\UserRepository;
 use App\Application\Users\Data\CreateUserData;
+use App\Domain\Users\Exceptions\InvalidUserTeam;
 use App\Domain\Users\Exceptions\LastAdministratorRequired;
+use App\Domain\Users\Exceptions\UserNotFound;
 use App\Models\Task;
 use App\Models\User;
 use Illuminate\Support\Collection;
@@ -130,12 +132,18 @@ class EloquentUserRepository implements UserRepository
     public function setTeams(User $user, array $teamIds, int $actorId): User
     {
         return DB::transaction(function () use ($user, $teamIds, $actorId): User {
+            $user = User::query()->lockForUpdate()->find($user->id) ?? throw new UserNotFound;
+            if ($teamIds === [] && ! $user->isAdmin()) {
+                throw new InvalidUserTeam;
+            }
             $primaryTeamId = in_array($user->team_id, $teamIds, true) ? $user->team_id : ($teamIds[0] ?? null);
             $additionalTeamIds = array_values(array_diff($teamIds, [$primaryTeamId]));
 
             $tasks = Task::withTrashed()
                 ->whereHas('assignees', fn ($query) => $query->whereKey($user->id))
                 ->whereNotIn('tasks.team_id', $teamIds)
+                ->orderBy('tasks.id')
+                ->lockForUpdate()
                 ->with('assignees:id')
                 ->get();
 

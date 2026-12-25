@@ -6,6 +6,7 @@ use App\Application\Categories\Contracts\CategoryRepository;
 use App\Application\Categories\Data\CategoryMutationData;
 use App\Domain\Categories\DefaultChecklists;
 use App\Domain\Categories\Exceptions\CategoryEditConflict;
+use App\Domain\Categories\Exceptions\CategoryHasActiveTasks;
 use App\Domain\Categories\Exceptions\CategoryNotFound;
 use App\Models\Category;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -18,7 +19,8 @@ class EloquentCategoryRepository implements CategoryRepository
         return Category::query()
             ->whereKey($categoryId)
             ->where('team_id', $teamId)
-            ->exists();
+            ->sharedLock()
+            ->first(['id']) !== null;
     }
 
     public function paginate(string $search = '', int $perPage = 10): LengthAwarePaginator
@@ -60,6 +62,9 @@ class EloquentCategoryRepository implements CategoryRepository
                     throw new CategoryEditConflict;
                 }
                 $category = $locked;
+                if ($category->team_id !== $data->teamId && $this->hasActiveTasks($category)) {
+                    throw CategoryHasActiveTasks::preventsMoving();
+                }
             }
 
             if ($data->defaultChecklist !== null) {
@@ -80,6 +85,13 @@ class EloquentCategoryRepository implements CategoryRepository
 
     public function delete(Category $category): void
     {
-        $category->delete();
+        DB::transaction(function () use ($category): void {
+            $category = Category::query()->lockForUpdate()->find($category->id) ?? throw new CategoryNotFound;
+            if ($this->hasActiveTasks($category)) {
+                throw CategoryHasActiveTasks::preventsDeletion();
+            }
+
+            $category->delete();
+        });
     }
 }

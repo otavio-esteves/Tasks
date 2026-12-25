@@ -19,11 +19,44 @@ use App\Models\Task;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class TaskDomainTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_task_writes_lock_category_and_assignees_before_persisting(): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('A verificação de bloqueios usa PostgreSQL.');
+        }
+
+        $team = Team::factory()->create();
+        $author = User::factory()->forTeam($team)->create();
+        $members = User::factory()->forTeam($team)->count(2)->create();
+        $category = Category::factory()->for($team)->create();
+        $replacement = Category::factory()->for($team)->create();
+        $initialLevel = DB::transactionLevel();
+        $locks = [];
+        DB::listen(function ($query) use (&$locks, $initialLevel): void {
+            if ($query->connection->transactionLevel() > $initialLevel && str_contains($query->sql, 'for share')) {
+                $locks[] = str_contains($query->sql, 'from "categories"') ? 'category' : 'users';
+            }
+        });
+
+        $task = app(CreateTask::class)->handle($team->id, $author->id, new CreateTaskData(
+            'Nova tarefa', null, $category->id, null, null, false, null, assigneeIds: [$members->first()->id],
+        ));
+        $this->assertSame(['category', 'users'], $locks);
+        $locks = [];
+        app(UpdateTask::class)->handle($team->id, $author->id, $task->id, new UpdateTaskData(
+            'Nova tarefa', null, $replacement->id, null, null, false, null, assigneeIds: [$members->last()->id],
+        ));
+        $this->assertSame(['category', 'users'], $locks);
+        $this->assertSame($replacement->id, $task->refresh()->category_id);
+        $this->assertSame([$members->last()->id], $task->assignees->pluck('id')->all());
+    }
 
     public function test_task_code_is_generated_from_persisted_id(): void
     {
