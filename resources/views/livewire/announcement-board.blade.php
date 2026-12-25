@@ -85,7 +85,7 @@
 
             <div class="space-y-3">
                 @forelse ($announcements as $announcement)
-                    <article wire:key="announcement-{{ $announcement->id }}" class="min-w-0 rounded-shadcn border border-border bg-card p-3 text-card-foreground shadow-sm sm:p-4">
+                    <article wire:key="announcement-{{ $announcement->id }}" class="card-enter min-w-0 rounded-shadcn border border-border bg-card p-3 text-card-foreground shadow-sm sm:p-4">
                         <div class="flex items-start justify-between gap-2">
                             <div class="min-w-0">
                                 <h3 class="break-words text-sm font-semibold">{{ $announcement->title }}</h3>

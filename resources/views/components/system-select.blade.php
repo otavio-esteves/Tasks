@@ -33,7 +33,7 @@
         <i class="ph ph-caret-down text-xs text-muted-foreground transition-transform" :class="open ? 'rotate-180' : ''" aria-hidden="true"></i>
     </button>
 
-    <div x-show="open" x-cloak x-transition.opacity.scale.98.duration.140ms data-select-options
+    <div x-show="open" x-cloak x-transition.opacity.scale.98.origin.top.duration.180ms data-select-options
         class="absolute z-50 mt-1 max-h-56 w-full overflow-y-auto rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md custom-scrollbar">
         @if ($clearable)
             <button type="button"

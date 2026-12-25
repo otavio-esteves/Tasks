@@ -18,7 +18,9 @@
                         ? 100
                         : (int) round(100 * $task->completed_checklist_items_count / max(1, $task->checklist_items_count));
                 @endphp
-                <li wire:key="task-completion-{{ $task->id }}" class="grid gap-y-2 px-1 py-3 md:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,3fr)] md:items-center md:gap-x-5 md:px-3">
+                <li wire:key="task-completion-{{ $task->id }}"
+                    x-data="{ inView: false }" x-intersect.once="inView = true" :class="{ 'chart-waiting': !inView }"
+                    class="grid gap-y-2 px-1 py-3 md:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,3fr)] md:items-center md:gap-x-5 md:px-3">
                     <div class="min-w-0">
                         <span class="block text-[11px] font-medium tabular-nums text-muted-foreground">{{ $task->code }}</span>
                         <span id="task-completion-name-{{ $task->id }}" class="block break-words text-sm font-medium">{{ $task->title }}</span>
@@ -26,7 +28,8 @@
                     <div class="row-start-3 flex min-w-0 items-center gap-2.5 md:row-start-auto">
                         <div class="h-2.5 min-w-0 flex-1 overflow-hidden rounded-sm bg-muted" role="progressbar"
                             aria-labelledby="task-completion-name-{{ $task->id }}" aria-valuenow="{{ $percentage }}" aria-valuemin="0" aria-valuemax="100">
-                            <div class="h-full rounded-sm {{ $percentage === 100 ? 'bg-emerald-600 dark:bg-emerald-500' : 'bg-blue-600 dark:bg-blue-400' }}" style="width: {{ $percentage }}%"></div>
+                            <div class="chart-bar h-full rounded-sm {{ $percentage === 100 ? 'bg-emerald-600 dark:bg-emerald-500' : 'bg-blue-600 dark:bg-blue-400' }}"
+                                style="--chart-value: {{ $percentage / 100 }}"></div>
                         </div>
                         <span class="w-11 shrink-0 text-right text-xs font-semibold tabular-nums" aria-hidden="true">{{ $percentage }}%</span>
                     </div>

@@ -20,7 +20,7 @@
 
         <div wire:key="task-progress-{{ hash('sha256', json_encode($monthlyTasks, JSON_THROW_ON_ERROR)) }}"
             x-data="taskProgressChart(@js($monthlyTasks))"
-            x-effect="if (panelView === 'indicators') draw()"
+            x-intersect.once="draw()"
             class="relative h-56 min-w-0 sm:h-64">
             <canvas wire:ignore x-ref="chart" role="img" aria-labelledby="task-progress-title" aria-describedby="task-progress-description"></canvas>
         </div>

@@ -202,7 +202,7 @@
         class="fixed inset-0 z-40 bg-zinc-950/20 transition-opacity motion-reduce:transition-none dark:bg-black/50"></div>
 
     <aside id="sidebar"
-        class="fixed left-0 top-0 z-50 flex h-[100dvh] w-[calc(100vw-1rem)] max-w-[23.4rem] transform-gpu flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-lg transition-transform duration-300 ease-out motion-reduce:transition-none sm:w-[23.4rem]"
+        class="fixed left-0 top-0 z-50 flex h-[100dvh] w-[calc(100vw-1rem)] max-w-[23.4rem] transform-gpu flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-lg transition-transform duration-300 ease-[var(--motion-ease)] motion-reduce:transition-none sm:w-[23.4rem]"
         :inert="!sidebarOpen"
         :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'">
         
@@ -361,12 +361,7 @@
         <div id="modalSystemSettings"
             data-testid="admin-system-settings-dialog"
             x-show="systemSettingsOpen"
-            x-transition:enter="transition ease-out duration-300"
-            x-transition:enter-start="opacity-0"
-            x-transition:enter-end="opacity-100"
-            x-transition:leave="transition ease-in duration-200"
-            x-transition:leave-start="opacity-100"
-            x-transition:leave-end="opacity-0"
+            x-transition.opacity.duration.200ms
             x-cloak
             class="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-2 sm:p-4"
             role="dialog"
@@ -375,9 +370,10 @@
 
             <div class="flex h-[calc(100dvh-1rem)] max-h-[760px] w-full max-w-7xl transform overflow-hidden rounded-shadcn border border-border bg-background text-foreground shadow-lg transition-[opacity,transform] sm:h-[calc(100dvh-2rem)]"
                 x-show="systemSettingsOpen"
-                x-transition:enter="transition ease-out duration-300"
-                x-transition:enter-start="opacity-0 scale-95"
-                x-transition:enter-end="opacity-100 scale-100"
+                x-transition:enter="dialog-enter"
+                x-transition:enter-start="dialog-offset"
+                x-transition:leave="dialog-leave"
+                x-transition:leave-end="dialog-offset"
                 x-on:click.away="systemSettingsOpen = false">
 
                 <aside class="hidden w-56 shrink-0 flex-col gap-4 border-r border-border bg-muted/40 p-4 lg:flex">
@@ -470,20 +466,16 @@
     <div id="modalSettings" 
          data-testid="user-settings-dialog"
          x-show="settingsOpen"
-         x-transition:enter="transition ease-out duration-300"
-         x-transition:enter-start="opacity-0"
-         x-transition:enter-end="opacity-100"
-         x-transition:leave="transition ease-in duration-200"
-         x-transition:leave-start="opacity-100"
-         x-transition:leave-end="opacity-0"
+         x-transition.opacity.duration.200ms
          x-cloak
          class="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-2 sm:p-4">
         
         <div class="flex h-[calc(100dvh-1rem)] max-h-[760px] w-full max-w-7xl transform overflow-hidden rounded-shadcn border border-border bg-background text-foreground shadow-lg transition-[opacity,transform] sm:h-[calc(100dvh-2rem)]"
              x-show="settingsOpen"
-             x-transition:enter="transition ease-out duration-300"
-             x-transition:enter-start="opacity-0 scale-95"
-             x-transition:enter-end="opacity-100 scale-100"
+             x-transition:enter="dialog-enter"
+             x-transition:enter-start="dialog-offset"
+             x-transition:leave="dialog-leave"
+             x-transition:leave-end="dialog-offset"
              x-on:click.away="settingsOpen = false">
             
             <aside class="hidden w-56 shrink-0 flex-col gap-4 border-r border-border bg-muted/40 p-4 lg:flex">
@@ -653,7 +645,7 @@
         <h1 class="min-w-0 truncate font-semibold tracking-tight text-foreground">Documentos <span class="font-normal text-muted-foreground">/ {{ $team->name }}</span></h1>
     </header>
 
-    <main x-show="panelView === 'documents'" x-transition:enter.opacity.duration.140ms x-cloak class="min-h-0 flex-1 overflow-y-auto bg-muted/40 p-3 sm:p-6 custom-scrollbar">
+    <main x-show="panelView === 'documents'" x-transition:enter.opacity.duration.200ms x-cloak class="min-h-0 flex-1 overflow-y-auto bg-muted/40 p-3 sm:p-6 custom-scrollbar">
         @can('access', [\App\Models\TeamDocument::class, $team])
             <livewire:team.document-library :team="$team" :key="'document-library-'.$team->id" lazy />
         @else
@@ -674,7 +666,7 @@
         <h1 class="font-semibold tracking-tight text-foreground">Avisos</h1>
     </header>
 
-    <main x-show="panelView === 'announcements'" x-transition:enter.opacity.duration.140ms x-cloak class="min-h-0 flex-1 overflow-y-auto bg-muted/40 p-3 sm:p-6 custom-scrollbar">
+    <main x-show="panelView === 'announcements'" x-transition:enter.opacity.duration.200ms x-cloak class="min-h-0 flex-1 overflow-y-auto bg-muted/40 p-3 sm:p-6 custom-scrollbar">
         <livewire:announcement-board lazy />
     </main>
 
@@ -695,7 +687,7 @@
         </button>
     </header>
 
-    <main x-show="panelView === 'my-work'" x-transition:enter.opacity.duration.140ms x-cloak class="flex-1 overflow-y-auto bg-muted/40 p-3 sm:p-6 custom-scrollbar">
+    <main x-show="panelView === 'my-work'" x-transition:enter.opacity.duration.200ms x-cloak class="flex-1 overflow-y-auto bg-muted/40 p-3 sm:p-6 custom-scrollbar">
         <div class="mx-auto max-w-4xl">
             <div class="mb-5 flex flex-wrap items-end justify-between gap-2">
                 <div>
@@ -724,7 +716,7 @@
                         <span class="min-w-0 flex-1 truncate">{{ $myWorkStatusLabel }}</span>
                         <i class="ph ph-caret-down text-xs text-muted-foreground transition-transform" :class="open ? 'rotate-180' : ''" aria-hidden="true"></i>
                     </button>
-                    <div id="my-work-status-options" x-show="open" x-cloak x-transition
+                    <div id="my-work-status-options" x-show="open" x-cloak x-transition.opacity.scale.98.origin.top.duration.180ms
                         role="group" aria-label="Filtrar meu trabalho por status; selecione um ou mais"
                         class="absolute z-50 mt-1 max-h-56 w-full overflow-y-auto rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md custom-scrollbar">
                         <button type="button" wire:click="clearMyWorkStatuses" aria-pressed="{{ $myWorkStatuses === [] ? 'true' : 'false' }}"
@@ -754,7 +746,7 @@
                         };
                     @endphp
                     <div wire:key="my-work-{{ $myTask->id }}"
-                        class="flex flex-col gap-2 border-b border-border px-4 py-3 transition-colors last:border-b-0 hover:bg-accent/50 sm:flex-row sm:items-center sm:justify-between">
+                        class="card-enter flex flex-col gap-2 border-b border-border px-4 py-3 transition-colors last:border-b-0 hover:bg-accent/50 sm:flex-row sm:items-center sm:justify-between">
                         <a href="{{ route('teams.tasks', $myTask->team) }}?view=my-work&amp;task={{ $myTask->id }}"
                             @if ($myTask->team_id === $team->id) x-on:click.prevent="openTaskModal({{ $myTask->id }}, false)" @endif
                             data-testid="my-work-task-{{ $myTask->id }}" aria-label="Abrir e editar {{ $myTask->title }}"
@@ -824,13 +816,8 @@
         $statusTotal = max(1, array_sum(array_column($statusIndicators, 'value')));
         $pendingEnd = ($statusIndicators[0]['value'] / $statusTotal) * 100;
         $inProgressEnd = $pendingEnd + (($statusIndicators[1]['value'] / $statusTotal) * 100);
-        $statusPie = $summary['total'] > 0
-            ? "conic-gradient(rgb(245 158 11) 0 {$pendingEnd}%, rgb(59 130 246) {$pendingEnd}% {$inProgressEnd}%, rgb(16 185 129) {$inProgressEnd}% 100%)"
-            : 'hsl(var(--muted))';
+        $statusEnd = $summary['total'] > 0 ? 100 : 0;
         $urgentPercentage = ($summary['urgent'] / max(1, $summary['total'])) * 100;
-        $urgentPie = $summary['total'] > 0
-            ? "conic-gradient(rgb(239 68 68) 0 {$urgentPercentage}%, hsl(var(--muted)) {$urgentPercentage}% 100%)"
-            : 'hsl(var(--muted))';
     @endphp
 
     <main x-show="panelView === 'indicators'" x-cloak
@@ -880,14 +867,15 @@
 
             <section class="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6" aria-label="Resumo das tarefas">
                 @foreach ($teamIndicators as $indicator)
-                    <article class="min-w-0 rounded-shadcn border border-border bg-card p-3 text-card-foreground shadow-sm sm:p-4">
+                    <article class="card-enter min-w-0 rounded-shadcn border border-border bg-card p-3 text-card-foreground shadow-sm sm:p-4" style="--entry-index: {{ min($loop->index, 5) }}">
                         <div class="flex items-center justify-between text-muted-foreground"><span class="text-xs font-medium">{{ $indicator['label'] }}</span><i class="ph-duotone ph-{{ $indicator['icon'] }} text-base {{ $indicator['text'] }}" aria-hidden="true"></i></div>
                         <p class="mt-3 text-2xl font-semibold tracking-tight">{{ $indicator['value'] }}</p>
                     </article>
                 @endforeach
             </section>
 
-            <section class="mt-4 rounded-shadcn border border-border bg-card p-3 text-card-foreground shadow-sm sm:p-5" aria-labelledby="team-chart-title">
+            <section class="card-enter mt-4 rounded-shadcn border border-border bg-card p-3 text-card-foreground shadow-sm sm:p-5" aria-labelledby="team-chart-title"
+                x-data="{ inView: false }" x-intersect.once="inView = true" :class="{ 'chart-waiting': !inView }">
                 <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div><h3 id="team-chart-title" class="text-base font-semibold tracking-tight">Distribuição de tarefas</h3><p class="mt-1 text-xs text-muted-foreground">Comparação proporcional dos indicadores da equipe.</p></div>
                     <div data-testid="indicator-chart-controls" class="flex h-8 max-w-full items-center overflow-x-auto rounded-md border border-input bg-background p-0.5" role="group" aria-label="Tipo de gráfico">
@@ -902,14 +890,16 @@
                         </button>
                     </div>
                 </div>
-                <div x-show="indicatorChart === 'lines'" class="space-y-4" role="img" aria-label="Gráfico de linhas dos indicadores da equipe">
+                <div x-show="indicatorChart === 'lines'" x-cloak class="space-y-4" role="img" aria-label="Gráfico de linhas dos indicadores da equipe">
                     @foreach (array_slice($teamIndicators, 1) as $indicator)
                         @php
-                            $indicatorPercentage = ($indicator['value'] / $teamIndicatorMaximum) * 100;
+                            $indicatorRatio = $indicator['value'] / $teamIndicatorMaximum;
                         @endphp
                         <div class="grid grid-cols-[5.5rem_minmax(0,1fr)_2rem] items-center gap-2 sm:grid-cols-[9rem_minmax(0,1fr)_2.5rem] sm:gap-3">
                             <span class="truncate text-xs font-medium text-muted-foreground">{{ $indicator['label'] }}</span>
-                            <div class="h-2 overflow-hidden rounded-sm bg-muted"><div class="h-full rounded-sm {{ $indicator['bar'] }} transition-[width] duration-500" style="width: {{ $indicatorPercentage }}%"></div></div>
+                            <div class="h-2 overflow-hidden rounded-sm bg-muted">
+                                <div class="chart-bar h-full rounded-sm {{ $indicator['bar'] }}" style="--chart-value: {{ $indicatorRatio }}"></div>
+                            </div>
                             <span class="text-right text-xs font-semibold tabular-nums">{{ $indicator['value'] }}</span>
                         </div>
                     @endforeach
@@ -917,20 +907,21 @@
                 <div x-show="indicatorChart === 'columns'" x-cloak class="grid grid-cols-2 gap-4 sm:grid-cols-5 sm:gap-3" role="img" aria-label="Gráfico de colunas dos indicadores da equipe">
                     @foreach (array_slice($teamIndicators, 1) as $indicator)
                         @php
-                            $indicatorPercentage = ($indicator['value'] / $teamIndicatorMaximum) * 100;
+                            $indicatorRatio = $indicator['value'] / $teamIndicatorMaximum;
                         @endphp
                         <div class="flex min-w-0 flex-col items-center">
                             <span class="mb-2 text-xs font-semibold tabular-nums">{{ $indicator['value'] }}</span>
                             <div class="flex h-44 w-full max-w-16 items-end rounded-md bg-muted p-1">
-                                <div class="w-full rounded-sm {{ $indicator['bar'] }} transition-[height] duration-500" style="height: {{ $indicatorPercentage }}%"></div>
+                                <div class="chart-column h-full w-full rounded-sm {{ $indicator['bar'] }}" style="--chart-value: {{ $indicatorRatio }}"></div>
                             </div>
                             <span class="mt-2 max-w-full truncate text-center text-xs font-medium text-muted-foreground">{{ $indicator['label'] }}</span>
                         </div>
                     @endforeach
                 </div>
                 <div x-show="indicatorChart === 'pie'" x-cloak class="flex flex-col items-center justify-center gap-6 py-2 sm:flex-row" role="img" aria-label="Gráfico de pizza das tarefas por status">
-                    <div class="relative h-40 w-40 shrink-0 rounded-full sm:h-48 sm:w-48" style="background: {{ $urgentPie }}">
-                        <div class="absolute inset-3 rounded-full border-4 border-card" style="background: {{ $statusPie }}"></div>
+                    <div class="chart-urgent relative h-40 w-40 shrink-0 rounded-full sm:h-48 sm:w-48" style="--urgent-target: {{ $urgentPercentage }}%">
+                        <div class="chart-status absolute inset-3 rounded-full border-4 border-card"
+                            style="--pending-target: {{ $pendingEnd }}%; --progress-target: {{ $inProgressEnd }}%; --status-target: {{ $statusEnd }}%"></div>
                         <div class="absolute inset-10 flex items-center justify-center rounded-full bg-card text-center shadow-sm sm:inset-12">
                             <div><span class="block text-2xl font-semibold tabular-nums">{{ $summary['total'] }}</span><span class="text-xs text-muted-foreground">tarefas</span></div>
                         </div>
@@ -1004,7 +995,7 @@
                     scrollColumns(direction) {
                         this.$refs.periodScroller.scrollBy({
                             left: this.$refs.periodScroller.clientWidth * direction * 0.75,
-                            behavior: 'smooth',
+                            behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
                         });
                     }
                 }"
@@ -1012,11 +1003,15 @@
                 x-on:pointerup.window="dragging = false"
                 x-on:pointercancel.window="dragging = false">
                     <div class="relative">
-                        <div x-ref="periodScroller" x-on:scroll="updateThumb()" class="period-chart-scroller grid grid-flow-col auto-cols-[minmax(4rem,1fr)] gap-3 overflow-x-auto" role="img" aria-label="Gráfico de colunas com a quantidade de tarefas por período">
+                        <div x-ref="periodScroller" x-on:scroll="updateThumb()"
+                            x-data="{ inView: false }" x-intersect.once="inView = true" :class="{ 'chart-waiting': !inView }"
+                            class="period-chart-scroller grid grid-flow-col auto-cols-[minmax(4rem,1fr)] gap-3 overflow-x-auto" role="img" aria-label="Gráfico de colunas com a quantidade de tarefas por período">
                             @foreach ($monthlyTasks as $month)
                                 <div class="flex min-w-0 flex-col items-center">
                                     <span class="mb-2 text-xs font-semibold tabular-nums">{{ $month['value'] }}</span>
-                                    <div class="flex h-36 w-full max-w-16 items-end rounded-md bg-muted p-1"><div class="w-full rounded-sm bg-primary transition-[height] duration-500" style="height: {{ ($month['value'] / $monthlyTaskMaximum) * 100 }}%"></div></div>
+                                    <div class="flex h-36 w-full max-w-16 items-end rounded-md bg-muted p-1">
+                                        <div class="chart-column h-full w-full rounded-sm bg-primary" style="--chart-value: {{ $month['value'] / $monthlyTaskMaximum }}"></div>
+                                    </div>
                                     <span class="mt-2 text-center text-xs font-medium text-muted-foreground">{{ $month['label'] }}</span>
                                 </div>
                             @endforeach
@@ -1084,7 +1079,7 @@
         <div class="mx-auto max-w-6xl">
             <div class="mb-5"><p class="text-xs font-medium uppercase tracking-wider text-muted-foreground">Central de relatórios</p><h2 class="mt-1 text-2xl font-semibold tracking-tight">Escolha uma apresentação</h2><p class="mt-1 text-sm text-muted-foreground">Configure os dados antes de abrir a versão pronta para impressão ou PDF.</p></div>
 
-            <button type="button" x-on:click="reportConfigOpen = true" class="group flex w-full max-w-md items-start gap-3 rounded-shadcn border border-border bg-card p-4 text-left shadow-sm transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-4 sm:p-5">
+            <button type="button" x-on:click="reportConfigOpen = true" class="card-enter group flex w-full max-w-md items-start gap-3 rounded-shadcn border border-border bg-card p-4 text-left shadow-sm transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-4 sm:p-5">
                 <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground"><i class="ph-duotone ph-file-pdf text-xl" aria-hidden="true"></i></span>
                 <span class="min-w-0 flex-1"><span class="block text-base font-semibold">Relatório geral</span><span class="mt-1 block text-xs leading-relaxed text-muted-foreground">Indicadores consolidados e relação completa das tarefas da equipe.</span></span>
                 <i class="ph ph-caret-right mt-1 text-sm text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true"></i>
@@ -1092,8 +1087,11 @@
         </div>
     </main>
 
-    <div x-show="reportConfigOpen" x-cloak class="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-2 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="report-config-title">
-        <div x-show="reportConfigOpen" x-transition x-on:click.outside="reportConfigOpen = false" class="max-h-[calc(100dvh-1rem)] w-full max-w-xl overflow-y-auto rounded-shadcn border border-border bg-background shadow-lg custom-scrollbar">
+    <div x-show="reportConfigOpen" x-cloak x-transition.opacity.duration.200ms class="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-2 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="report-config-title">
+        <div x-show="reportConfigOpen"
+            x-transition:enter="dialog-enter" x-transition:enter-start="dialog-offset"
+            x-transition:leave="dialog-leave" x-transition:leave-end="dialog-offset"
+            x-on:click.outside="reportConfigOpen = false" class="max-h-[calc(100dvh-1rem)] w-full max-w-xl overflow-y-auto rounded-shadcn border border-border bg-background shadow-lg custom-scrollbar">
             <div class="flex items-center justify-between border-b border-border px-4 py-3 sm:px-5 sm:py-4"><div class="min-w-0"><h3 id="report-config-title" class="text-base font-semibold">Relatório geral</h3><p class="mt-1 truncate text-xs text-muted-foreground">Defina os parâmetros da apresentação.</p></div><button type="button" x-on:click="reportConfigOpen = false" aria-label="Fechar configuração do relatório" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"><i class="ph ph-x text-lg" aria-hidden="true"></i></button></div>
             <div class="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
                 <div class="sm:col-span-2"><label class="mb-1.5 block text-xs font-medium">Responsável</label><x-system-select model="reportAssigneeId" :value="$reportAssigneeId" :options="$users->pluck('name', 'id')->all()" placeholder="Todos os usuários" icon="user" /></div>
@@ -1134,7 +1132,7 @@
             </div>
         </div>
 
-        <div class="order-3 col-span-full flex h-8 w-max max-w-full items-center justify-self-center overflow-x-auto rounded-md border border-border bg-muted p-0.5 2xl:order-none 2xl:col-auto 2xl:w-auto">
+        <div class="card-enter order-3 col-span-full flex h-8 w-max max-w-full items-center justify-self-center overflow-x-auto rounded-md border border-border bg-muted p-0.5 2xl:order-none 2xl:col-auto 2xl:w-auto">
             <button type="button" wire:click="applyQuickFilter('total')"
                 class="flex h-full items-center gap-1.5 whitespace-nowrap rounded-sm px-2.5 transition-colors {{ $quickFilter === 'total' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:bg-background/60 hover:text-foreground' }}">
                 <i class="ph ph-files text-sm"></i>
@@ -1192,12 +1190,7 @@
                 </button>
 
                 <div x-show="filterOpen"
-                    x-transition:enter="ease-out duration-200"
-                    x-transition:enter-start="opacity-0 scale-95"
-                    x-transition:enter-end="opacity-100 scale-100"
-                    x-transition:leave="ease-in duration-150"
-                    x-transition:leave-start="opacity-100 scale-100"
-                    x-transition:leave-end="opacity-0 scale-95"
+                    x-transition.opacity.scale.98.origin.top.duration.180ms
                     x-on:click.away="filterOpen = false"
                     x-cloak
                     class="task-filter-panel fixed inset-x-3 top-auto z-30 mt-2 rounded-shadcn border border-border bg-popover p-4 text-popover-foreground shadow-md sm:absolute sm:inset-x-auto sm:right-0 sm:top-10 sm:mt-0 sm:w-72">
@@ -1345,7 +1338,7 @@
         <div :class="viewMode === 'grid'
                 ? 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5'
                 : 'flex flex-col gap-2'"
-            class="transition-opacity duration-150" wire:loading.delay.class="opacity-60">
+            class="transition-opacity duration-200" wire:loading.delay.class="opacity-80">
             @forelse($tasks as $task)
                 @php
                     $status = $task->status;
@@ -1367,7 +1360,7 @@
                     $urgentBadgeClass = 'border border-red-500/50 bg-red-500/15 text-red-700 dark:text-red-300';
                 @endphp
                 <article
-                    wire:key="task-{{ $task->id }}"
+                    wire:key="task-{{ $task->id }}" style="--entry-index: {{ min($loop->index, 5) }}"
                     x-data="{
                         rowClickTimer: null,
                         handleRowClick() {
@@ -1390,7 +1383,7 @@
                     x-on:dblclick="if (viewMode === 'list') cancelRowClick()"
                     x-on:keydown.enter.prevent="openTaskModal({{ $task->id }})"
                     :class="viewMode === 'grid' ? 'flex min-h-[180px] flex-col' : 'min-h-[72px]'"
-                    class="group relative cursor-pointer overflow-hidden rounded-shadcn border border-border bg-card text-card-foreground shadow-sm transition-[transform,box-shadow,border-color,background-color] duration-150 motion-safe:hover:-translate-y-px hover:bg-accent/30 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background">
+                    class="card-enter group relative cursor-pointer overflow-hidden rounded-shadcn border border-border bg-card text-card-foreground shadow-sm transition-[transform,box-shadow,border-color,background-color] duration-200 ease-[var(--motion-ease)] motion-safe:hover:-translate-y-px hover:bg-accent/30 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background">
 
                     <div x-show="viewMode === 'grid'" x-cloak class="flex flex-1 flex-col p-4">
                         <div class="flex items-start justify-between gap-3">
@@ -1537,19 +1530,15 @@
          x-show="modalOpen"
          :inert="!modalOpen"
          x-on:click.self="closeTaskModal()"
-         x-transition:enter="ease-out duration-150"
-         x-transition:enter-start="opacity-0"
-         x-transition:enter-end="opacity-100"
-         x-transition:leave="ease-in duration-150"
-         x-transition:leave-start="opacity-100"
-         x-transition:leave-end="opacity-0"
+         x-transition.opacity.duration.200ms
          x-cloak>
         
         <div class="flex h-[calc(100dvh-1rem)] max-h-[726px] w-full max-w-6xl transform flex-col overflow-hidden rounded-shadcn border border-border bg-background text-foreground shadow-lg transition-[opacity,transform] motion-reduce:transition-none sm:h-[calc(100dvh-2rem)]"
          x-show="modalOpen"
-         x-transition:enter="ease-out duration-[180ms]"
-         x-transition:enter-start="opacity-0 translate-y-1"
-         x-transition:enter-end="opacity-100 translate-y-0">
+         x-transition:enter="dialog-enter"
+         x-transition:enter-start="dialog-offset"
+         x-transition:leave="dialog-leave"
+         x-transition:leave-end="dialog-offset">
             @if ($isPublicVisitor)
                 <div class="flex items-center justify-between gap-4 border-b border-border px-4 py-3 sm:px-6">
                     <h2 class="text-sm font-semibold">Detalhes da tarefa</h2>
@@ -1596,7 +1585,7 @@
                             <span class="truncate">{{ count($form->assigneeIds) > 0 ? optional($users->firstWhere('id', (int) $form->assigneeIds[0]))->name.(count($form->assigneeIds) > 1 ? ' +'.(count($form->assigneeIds) - 1) : '') : 'Responsáveis' }}</span>
                             <i class="ph ph-caret-down text-[10px]" aria-hidden="true"></i>
                         </button>
-                        <div x-show="open" x-cloak x-transition class="absolute left-0 z-50 mt-1 w-[min(16rem,calc(100vw-2.5rem))] rounded-md border border-border bg-popover p-1.5 text-popover-foreground shadow-md sm:left-auto sm:right-0 sm:w-64">
+                        <div x-show="open" x-cloak x-transition.opacity.scale.98.origin.top.duration.180ms class="absolute left-0 z-50 mt-1 w-[min(16rem,calc(100vw-2.5rem))] rounded-md border border-border bg-popover p-1.5 text-popover-foreground shadow-md sm:left-auto sm:right-0 sm:w-64">
                             <p class="px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Designar usuários</p>
                             <div class="max-h-[clamp(4rem,calc(100dvh-10rem),12rem)] overflow-y-auto custom-scrollbar">
                                 @forelse ($users as $user)
@@ -1677,7 +1666,7 @@
                     }
                 "
                 class="flex min-h-0 flex-1 flex-col overflow-hidden">
-                <div x-show="modalView === 'details'" x-transition:enter.opacity.duration.140ms class="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[minmax(0,1fr)_auto]">
+                <div x-show="modalView === 'details'" x-transition:enter.opacity.duration.180ms class="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[minmax(0,1fr)_auto]">
                 <div class="min-h-0 flex-1 overflow-y-auto custom-scrollbar lg:contents">
                 <div class="min-h-0 space-y-4 p-4 sm:p-5 lg:col-start-1 lg:row-start-1 lg:overflow-y-auto lg:p-6 custom-scrollbar">
                     
@@ -1716,7 +1705,7 @@
                                     <span class="min-w-0 flex-1 truncate">{{ optional($categories->firstWhere('id', (int) $form->categoryId))->name ?? 'Selecione uma categoria' }}</span>
                                     <i class="ph ph-caret-down text-xs text-muted-foreground transition-transform" :class="open ? 'rotate-180' : ''" aria-hidden="true"></i>
                                 </button>
-                                <div x-show="open" x-cloak x-transition class="absolute z-40 mt-1 max-h-52 w-full overflow-y-auto rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md custom-scrollbar">
+                                <div x-show="open" x-cloak x-transition.opacity.scale.98.origin.top.duration.180ms class="absolute z-40 mt-1 max-h-52 w-full overflow-y-auto rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md custom-scrollbar">
                                     @foreach($categories as $category)
                                         <button type="button" wire:click="$set('form.categoryId', {{ $category->id }})" x-on:click="open = false" :disabled="Boolean(checklist.settled)"
                                             class="flex w-full items-center justify-between rounded-sm px-2.5 py-2 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground">
@@ -1828,7 +1817,7 @@
                     <div x-show="checklist.items.length" class="mb-5 shrink-0">
                         <div class="flex items-center gap-3">
                             <div class="h-2 flex-1 overflow-hidden rounded-full bg-secondary" role="progressbar" aria-label="Progresso do checklist" :aria-valuenow="checklist.percentage">
-                                <div class="h-full rounded-full bg-primary transition-[width] duration-150 ease-out motion-reduce:transition-none" :style="{ width: checklist.percentage + '%' }"></div>
+                                <div class="h-full rounded-full bg-primary transition-[width] duration-300 ease-[var(--motion-ease)] motion-reduce:transition-none" :style="{ width: checklist.percentage + '%' }"></div>
                             </div>
                             <span class="shrink-0 text-[10px] font-medium text-muted-foreground" x-text="checklist.percentage + '%'"></span>
                         </div>
@@ -1844,7 +1833,7 @@
                                     :aria-label="'Alternar conclusão de ' + item.label">
                                     <span class="flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-sm border border-primary transition-colors"
                                         :class="item.is_completed ? 'bg-primary text-primary-foreground' : 'bg-background'">
-                                        <i x-show="item.is_completed" x-transition.scale.80.duration.120ms class="ph ph-check text-[10px]" aria-hidden="true"></i>
+                                        <i x-show="item.is_completed" x-transition.scale.85.duration.180ms class="ph ph-check text-[10px]" aria-hidden="true"></i>
                                     </span>
                                     <span class="min-w-0 flex-1 break-words text-sm" :class="item.is_completed ? 'text-muted-foreground line-through' : 'text-foreground'" x-text="item.label"></span>
                                 </button>
@@ -1892,7 +1881,7 @@
                 </div>
                 </div>
 
-                <section class="flex min-h-0 flex-1 flex-col overflow-y-auto p-4 sm:p-6 custom-scrollbar" x-show="modalView === 'attachments'" x-transition:enter.opacity.duration.140ms>
+                <section class="flex min-h-0 flex-1 flex-col overflow-y-auto p-4 sm:p-6 custom-scrollbar" x-show="modalView === 'attachments'" x-transition:enter.opacity.duration.180ms>
                     <div class="mb-4 flex shrink-0 items-start justify-between gap-3">
                         <div>
                             <h3 class="text-sm font-semibold tracking-tight text-foreground">Arquivos</h3>
@@ -1954,7 +1943,7 @@
                     </ul>
                 </section>
 
-                <div class="flex h-full flex-col overflow-hidden p-4 sm:p-6" x-show="modalView === 'history'" x-transition:enter.opacity.duration.140ms>
+                <div class="flex h-full flex-col overflow-hidden p-4 sm:p-6" x-show="modalView === 'history'" x-transition:enter.opacity.duration.180ms>
                     @if ($history)
                     <div class="flex items-center justify-between gap-3 mb-2 shrink-0">
                         <h3 class="block text-sm font-semibold tracking-tight text-foreground">Histórico de alterações</h3>

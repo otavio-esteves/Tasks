@@ -7,10 +7,18 @@ const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZo
 
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('taskProgressChart', (periods) => {
+        const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const animation = () => motion.matches ? false : { duration: 520, easing: 'easeOutCubic' };
         let chart;
         let themeObserver;
         let loading = false;
         let destroyed = false;
+
+        function updateMotion() {
+            chart.stop();
+            chart.options.animation = animation();
+            chart.update('none');
+        }
 
         return {
             async draw() {
@@ -60,7 +68,7 @@ document.addEventListener('alpine:init', () => {
                     options: {
                         responsive: true,
                         maintainAspectRatio: false,
-                        animation: false,
+                        animation: animation(),
                         interaction: { mode: 'index', intersect: false },
                         elements: { line: { borderWidth: 2 }, point: { hoverRadius: 5 } },
                         scales: {
@@ -101,12 +109,14 @@ document.addEventListener('alpine:init', () => {
                     },
                 });
 
+                motion.addEventListener('change', updateMotion);
                 themeObserver = new MutationObserver(() => chart.update('none'));
                 themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
             },
 
             destroy() {
                 destroyed = true;
+                motion.removeEventListener('change', updateMotion);
                 themeObserver?.disconnect();
                 chart?.destroy();
             },

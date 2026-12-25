@@ -169,7 +169,7 @@
     @if ($contents->folders->total() || $contents->documents->total())
         <div class="space-y-4">
             @if ($contents->folders->total())
-                <section aria-labelledby="document-folders-title" class="overflow-hidden rounded-shadcn border border-border bg-card text-card-foreground shadow-sm">
+                <section aria-labelledby="document-folders-title" class="card-enter overflow-hidden rounded-shadcn border border-border bg-card text-card-foreground shadow-sm">
                     <h2 id="document-folders-title" class="border-b border-border bg-muted/40 px-4 py-2.5 text-xs font-medium text-muted-foreground">Pastas</h2>
                     <ul class="divide-y divide-border">
                         @foreach ($contents->folders as $folder)
@@ -188,7 +188,7 @@
             @endif
 
             @if ($contents->documents->total())
-                <section aria-labelledby="team-document-files-title" class="overflow-hidden rounded-shadcn border border-border bg-card text-card-foreground shadow-sm">
+                <section aria-labelledby="team-document-files-title" class="card-enter overflow-hidden rounded-shadcn border border-border bg-card text-card-foreground shadow-sm">
                     <h2 id="team-document-files-title" class="border-b border-border bg-muted/40 px-4 py-2.5 text-xs font-medium text-muted-foreground">Arquivos</h2>
                     <ul class="divide-y divide-border">
                         @foreach ($contents->documents as $document)
