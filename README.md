@@ -80,13 +80,15 @@ Isso significa que:
 
 ## Perfis e autorização
 
-- `admin`: usuário com `is_admin = true`, concedido explicitamente pelo operador do servidor.
+- `admin`: usuário com `is_admin = true`. O operador do servidor habilita o primeiro administrador. Administradores podem gerenciar cargos em **Sistema → Usuários**, mantendo pelo menos um administrador ativo.
 - `usuário de equipe`: usuário vinculado a uma ou mais equipes.
 - `aguardando acesso`: usuário sem equipe e sem privilégio administrativo.
 
 O cadastro público nunca concede privilégios administrativos nem escolhe uma equipe. O acesso não exige verificação de e-mail; equipe e privilégio administrativo continuam definidos explicitamente. Consulte [o procedimento de segurança](docs/security.md) antes de atualizar instalações existentes.
 
-Administradores gerenciam os vínculos em **Sistema → Usuários**. `users.team_id` guarda a equipe principal, usada como destino inicial após o login; `team_user` guarda as equipes adicionais. Ao remover um vínculo, as atribuições do usuário às tarefas daquela equipe são removidas e registradas no histórico.
+Administradores gerenciam os vínculos em **Sistema → Usuários**. `users.team_id` guarda a equipe principal, usada como destino inicial após o login; `team_user` guarda as equipes adicionais. Uma tarefa pode ter vários responsáveis vinculados à sua equipe. Ao remover um vínculo, as atribuições do usuário às tarefas daquela equipe são removidas e registradas no histórico.
+
+Em **Sistema → Acesso**, o administrador pode habilitar a leitura sem login com uma conta comum vinculada a uma equipe. Visitantes podem consultar os avisos gerais, as tarefas e os indicadores da equipe principal dessa conta. Relatórios, histórico, anexos, documentos e alterações exigem login.
 
 Regras atuais:
 
@@ -198,8 +200,8 @@ Responsável por:
 
 1. O Livewire monta `CreateTaskData`.
 2. O componente chama `CreateTask`.
-3. O caso de uso valida a categoria com `EnsureCategoryBelongsToTeam`.
-4. O repositório persiste a Tarefa e o checklist.
+3. O repositório bloqueia e valida a categoria e os responsáveis na transação de gravação.
+4. O repositório persiste a tarefa, o checklist e os responsáveis.
 5. O model `Task` define o status inicial e gera o código final a partir do `id`.
 
 ### Edição
@@ -207,7 +209,7 @@ Responsável por:
 1. O Livewire carrega a Tarefa com `GetTask`, sempre escopado por equipe.
 2. O formulário é preenchido com `UpdateTaskData::fromTask(...)`.
 3. O componente chama `UpdateTask`.
-4. O caso de uso revalida a categoria da equipe e atualiza a Tarefa.
+4. O repositório valida os vínculos alterados e grava a tarefa na mesma transação.
 
 ### Exclusão
 

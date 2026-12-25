@@ -5,7 +5,8 @@ O Tasks organiza demandas de qualquer organização por equipes e categorias, co
 ## Funcionalidades
 
 - Administradores cadastram equipes (por exemplo, Operações, Atendimento e Financeiro) e categorias próprias de cada equipe.
-- Usuários vinculados a uma equipe acessam somente as tarefas dessa equipe; administradores acessam todas as equipes.
+- Usuários acessam as tarefas da equipe principal e das equipes adicionais às quais pertencem. Administradores acessam todas as equipes.
+- Uma tarefa pode ter vários responsáveis da própria equipe. A remoção de um vínculo retira as atribuições dessa equipe e registra a mudança no histórico.
 - Tarefas têm título, categoria, localização opcional, observação, prazo opcional e prioridade. A categoria pertence à mesma equipe da tarefa.
 - Tarefas novas recebem um código único `TASK-000001`, baseado no ID. Códigos de registros existentes são preservados.
 - Os estados são pendente, em andamento e concluída, com criação em pendente por padrão.
@@ -13,7 +14,7 @@ O Tasks organiza demandas de qualquer organização por equipes e categorias, co
 - O histórico registra criação, alterações e transições de status com o usuário responsável.
 - A listagem oferece busca, paginação, filtros e contadores por equipe.
 - Tarefas, equipes e categorias usam exclusão lógica.
-- As telas protegidas exigem autenticação; não há exigência de verificação de e-mail.
+- O acesso padrão exige login sem verificação de e-mail. O administrador pode habilitar leitura pública de avisos, tarefas e indicadores da equipe principal da conta configurada. Alterações, relatórios, histórico, anexos e documentos exigem login.
 
 ## Tecnologia e integridade
 
@@ -28,6 +29,8 @@ O Tasks organiza demandas de qualquer organização por equipes e categorias, co
 - `teams`: equipes internas da organização.
 - `users.team_id`: vínculo do usuário à equipe; vínculo nulo significa ausência de equipe, sem conceder privilégios.
 - `users.is_admin`: privilégio administrativo explícito, falso por padrão.
+- `team_user`: equipes adicionais do usuário.
+- `task_user`: responsáveis pela tarefa.
 - `categories.team_id`: categorias da equipe.
 - `tasks`: tarefas vinculadas à equipe e à categoria.
 - `task_checklists.task_id`: etapas da tarefa.
@@ -35,4 +38,4 @@ O Tasks organiza demandas de qualquer organização por equipes e categorias, co
 
 ## Evoluções futuras
 
-Atribuição de um responsável à tarefa e hospedagem de múltiplas organizações isoladas na mesma instalação exigem funcionalidades próprias; não fazem parte do comportamento atual.
+A hospedagem de múltiplas organizações isoladas na mesma instalação exigiria funcionalidades próprias.

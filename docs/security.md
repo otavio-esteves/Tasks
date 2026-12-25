@@ -29,6 +29,8 @@ Para revogar o privilégio:
 
 A revogação preserva o vínculo existente. Se a conta tiver uma equipe, continua sujeita às permissões dessa equipe.
 
+Depois do provisionamento inicial, administradores podem alterar cargos em **Sistema → Usuários**. O sistema preserva pelo menos um administrador ativo e exige uma conta comum para a leitura pública. A leitura sem login usa somente a equipe principal da conta selecionada.
+
 ## Vínculo com uma equipe
 
 O cadastro público não escolhe equipe. O operador pode atribuir a equipe aprovada pelo console existente, sem conceder acesso administrativo:
