@@ -1,4 +1,4 @@
-<div x-data class="min-h-0 bg-background text-foreground">
+<div x-data="{ opener: null }" x-init="$watch('$wire.isModalOpen', open => { if (!open) $nextTick(() => opener?.focus()) })" class="min-h-0 bg-background text-foreground">
     <main class="mx-auto w-full max-w-7xl px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
         <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -7,7 +7,7 @@
                 <p class="mt-1 text-sm text-muted-foreground">Organize as categorias disponíveis para cada equipe.</p>
             </div>
 
-            <button type="button" wire:click="create"
+            <button type="button" wire:click="create" x-on:click="opener = $el" aria-haspopup="dialog"
                 class="inline-flex h-9 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:w-auto">
                 <i class="ph ph-plus text-base" aria-hidden="true"></i>
                 Nova categoria
@@ -57,7 +57,7 @@
                                 </td>
                                 <td class="px-4 py-3">
                                     <div class="flex items-center justify-end gap-1">
-                                        <button type="button" wire:click="edit({{ $category->id }})"
+                                        <button type="button" wire:click="edit({{ $category->id }})" x-on:click="opener = $el" aria-haspopup="dialog"
                                             class="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                             aria-label="Editar categoria {{ $category->name }}">
                                             <i class="ph ph-pencil-simple" aria-hidden="true"></i>
@@ -99,7 +99,7 @@
                         <div class="min-w-0"><h2 class="truncate text-sm font-medium">{{ $category->name }}</h2><p class="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{{ $category->description ?: 'Sem descrição informada.' }}</p></div>
                         <span class="inline-flex max-w-full items-center gap-1.5 truncate rounded-md border border-border bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground"><i class="ph ph-users-three shrink-0" aria-hidden="true"></i><span class="truncate">{{ $category->team->name }}</span></span>
                         <div class="grid grid-cols-2 gap-2">
-                            <button type="button" wire:click="edit({{ $category->id }})" class="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-input bg-background text-xs font-medium text-foreground shadow-sm"><i class="ph ph-pencil-simple" aria-hidden="true"></i>Editar</button>
+                            <button type="button" wire:click="edit({{ $category->id }})" x-on:click="opener = $el" aria-haspopup="dialog" class="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-input bg-background text-xs font-medium text-foreground shadow-sm"><i class="ph ph-pencil-simple" aria-hidden="true"></i>Editar</button>
                             <button type="button" aria-haspopup="dialog" aria-label="Excluir categoria {{ $category->name }}"
                                 x-on:click="$dispatch('confirm-action', {
                                     title: 'Excluir categoria?',
@@ -128,8 +128,12 @@
     </main>
 
     @if($isModalOpen)
-        <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 backdrop-blur-sm sm:p-4" role="dialog" aria-modal="true" aria-labelledby="category-modal-title">
-            <div class="max-h-[calc(100dvh-1rem)] w-full max-w-3xl flex flex-col overflow-hidden rounded-shadcn border border-border bg-background text-foreground shadow-lg">
+        <dialog wire:ignore.self aria-labelledby="category-modal-title"
+            x-data="categoryChecklist($wire, @js(\App\Domain\Categories\DefaultChecklists::MAX_ITEMS), @js(\App\Domain\Categories\DefaultChecklists::MAX_LABEL_LENGTH))"
+            x-init="$el.showModal()" x-on:keydown.escape.stop
+            x-on:cancel.prevent="editing !== null ? cancelEdit() : $wire.closeModal()"
+            class="fixed inset-0 m-auto w-[calc(100%-1rem)] max-w-3xl overflow-hidden rounded-shadcn border border-border bg-background p-0 text-foreground shadow-md backdrop:bg-black/70 backdrop:backdrop-blur-sm">
+            <div class="max-h-[calc(100dvh-1rem)] w-full flex flex-col overflow-hidden">
                 <div class="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5 sm:py-4">
                     <div class="min-w-0">
                         <h2 id="category-modal-title" class="text-base font-semibold tracking-tight">{{ $form->selected_id ? 'Editar categoria' : 'Nova categoria' }}</h2>
@@ -142,7 +146,6 @@
                 </div>
 
                 <form wire:submit="store" class="flex min-h-0 flex-col"
-                    x-data="categoryChecklist($wire, @js(\App\Domain\Categories\DefaultChecklists::MAX_ITEMS), @js(\App\Domain\Categories\DefaultChecklists::MAX_LABEL_LENGTH))"
                     x-on:submit.capture="prepareSubmit($event)">
                     <div class="min-h-0 overflow-y-auto custom-scrollbar md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
                         <div class="space-y-4 p-4 sm:p-5">
@@ -155,7 +158,7 @@
 
                             <div class="space-y-1.5">
                                 <label for="category-name" class="text-xs font-medium text-foreground">Nome da categoria</label>
-                                <input id="category-name" type="text" wire:model="form.name" autocomplete="off"
+                                <input id="category-name" type="text" wire:model="form.name" autocomplete="off" autofocus
                                     class="h-9 w-full rounded-md border border-input bg-muted/50 px-3 text-sm shadow-sm outline-none placeholder:text-muted-foreground">
                                 @error('form.name') <p class="text-xs text-destructive">{{ $message }}</p> @enderror
                             </div>
@@ -184,6 +187,6 @@
                     </div>
                 </form>
             </div>
-        </div>
+        </dialog>
     @endif
 </div>

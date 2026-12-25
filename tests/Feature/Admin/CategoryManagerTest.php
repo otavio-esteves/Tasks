@@ -74,6 +74,9 @@ class CategoryManagerTest extends TestCase
         $member = User::factory()->forTeam($team)->create();
         $panel = Livewire::actingAs($admin)->test(CategoryManager::class);
         $panel->call('create')->assertSee('Checklist padrão')
+            ->assertSeeHtml('aria-labelledby="category-modal-title"')
+            ->assertSeeHtml('x-init="$el.showModal()"')
+            ->assertSeeHtml('x-on:cancel.prevent')
             ->set('form.name', 'Vistorias')->set('form.team_id', $team->id)
             ->set('form.defaultChecklist', "  Fotografar  \r\n\r\n Conferir acesso \n  Emitir parecer ")
             ->call('store')->assertHasNoErrors();

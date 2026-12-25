@@ -38,7 +38,7 @@
                     </div>
                     <div x-show="editing === index" class="flex min-w-0 flex-1 items-center gap-1 p-1.5">
                         <input type="text" x-model="editLabel" aria-label="Nome da etapa"
-                            x-on:keydown.enter.prevent="if (!$event.isComposing) finishEdit()" x-on:keydown.escape.prevent="cancelEdit()"
+                            x-on:keydown.enter.prevent="if (!$event.isComposing) finishEdit()" x-on:keydown.escape.stop.prevent="cancelEdit()"
                             class="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm outline-none">
                         <button type="button" x-on:click="finishEdit()" aria-label="Confirmar edição" title="Confirmar edição"
                             class="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring">
