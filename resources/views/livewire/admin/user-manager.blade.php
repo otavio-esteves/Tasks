@@ -11,8 +11,13 @@
             <div><h3 class="text-sm font-semibold">Usuários e equipes</h3><p class="mt-1 text-xs text-muted-foreground">Gerencie as equipes e o cargo de cada usuário. Pelo menos um administrador deve permanecer ativo.</p></div>
             <button type="button" wire:click="openCreate" class="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90"><i class="ph ph-plus" aria-hidden="true"></i>Novo usuário</button>
         </div>
+        <div class="border-b border-border px-4 py-3">
+            <label class="sr-only" for="user-search">Buscar por nome ou e-mail</label>
+            <input id="user-search" type="search" wire:model.live.debounce.300ms="search" placeholder="Buscar por nome ou e-mail"
+                class="h-9 w-full rounded-md border border-input bg-muted/50 px-3 text-sm sm:max-w-sm">
+        </div>
         <div class="divide-y divide-border">
-            @foreach ($users as $user)
+            @forelse ($users as $user)
                 <div wire:key="system-user-{{ $user->id }}" class="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                     <div class="min-w-0">
                         <p class="truncate text-sm font-medium">{{ $user->name }}</p>
@@ -29,8 +34,13 @@
                         </div>
                     </div>
                 </div>
-            @endforeach
+            @empty
+                <p class="px-4 py-5 text-center text-sm text-muted-foreground">Nenhum usuário encontrado.</p>
+            @endforelse
         </div>
+        @if ($users->hasPages())
+            <div class="border-t border-border px-4 py-3">{{ $users->links() }}</div>
+        @endif
     </section>
 
     @if ($isTeamEditOpen)

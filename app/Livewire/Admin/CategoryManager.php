@@ -47,7 +47,7 @@ class CategoryManager extends Component
 
         return view('livewire.admin.category-manager', [
             'categories' => $listCategories->handle($this->search, 10),
-            'teams' => $listTeams->handle(),
+            'teams' => $this->isModalOpen ? $listTeams->handle() : collect(),
         ])->layout('layouts.app');
     }
 

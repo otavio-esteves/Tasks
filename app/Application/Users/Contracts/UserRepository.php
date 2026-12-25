@@ -4,6 +4,7 @@ namespace App\Application\Users\Contracts;
 
 use App\Application\Users\Data\CreateUserData;
 use App\Models\User;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
 interface UserRepository
@@ -11,8 +12,8 @@ interface UserRepository
     /** @return Collection<int, User> */
     public function listForTeam(int $teamId): Collection;
 
-    /** @return Collection<int, User> */
-    public function listAll(): Collection;
+    /** @return LengthAwarePaginator<int, User> */
+    public function listAll(string $search = '', int $perPage = 20): LengthAwarePaginator;
 
     /** @return Collection<int, User> */
     public function listPublicAccessCandidates(): Collection;

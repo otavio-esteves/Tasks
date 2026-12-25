@@ -9,6 +9,7 @@ use App\Domain\Users\Exceptions\LastAdministratorRequired;
 use App\Domain\Users\Exceptions\UserNotFound;
 use App\Models\Task;
 use App\Models\User;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -24,14 +25,19 @@ class EloquentUserRepository implements UserRepository
             ->get(['id', 'name', 'email', 'team_id', 'is_admin']);
     }
 
-    public function listAll(): Collection
+    public function listAll(string $search = '', int $perPage = 20): LengthAwarePaginator
     {
+        $term = mb_strtolower(trim($search));
+
         return User::query()
             ->with(['team:id,name', 'additionalTeams:id,name'])
+            ->when($term !== '', fn ($query) => $query->where(fn ($query) => $query
+                ->whereRaw('LOWER(name) LIKE ?', ["%{$term}%"])
+                ->orWhereRaw('LOWER(email) LIKE ?', ["%{$term}%"])))
             ->orderByDesc('is_admin')
             ->orderBy('name')
             ->orderBy('id')
-            ->get();
+            ->paginate($perPage, ['id', 'name', 'email', 'team_id', 'is_admin'], 'usersPage');
     }
 
     public function listPublicAccessCandidates(): Collection

@@ -40,7 +40,7 @@
             }
 
             if (taskId === null) {
-                this.$wire.resetForm();
+                this.$wire.openCreate();
             } else {
                 this.$wire.edit(taskId);
             }
@@ -835,7 +835,7 @@
                 <div class="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                     <div class="min-w-40">
                         <label for="indicator-user-filter" class="mb-1 block text-[11px] font-medium text-muted-foreground">Responsável</label>
-                        <x-system-select id="indicator-user-filter" model="filterAssigneeId" :value="$filterAssigneeId" :options="$users->pluck('name', 'id')->all()" placeholder="Todos" icon="user" />
+                        <x-system-select id="indicator-user-filter" model="filterAssigneeId" :value="$filterAssigneeId" :options="$activePanel === 'indicators' ? $users->pluck('name', 'id')->all() : []" placeholder="Todos" icon="user" />
                     </div>
                     <div class="min-w-40">
                         <label class="mb-1 block text-[11px] font-medium text-muted-foreground">Categoria</label>
@@ -1100,7 +1100,7 @@
             x-on:click.outside="reportConfigOpen = false" class="max-h-[calc(100dvh-1rem)] w-full max-w-xl overflow-y-auto rounded-shadcn border border-border bg-background shadow-lg custom-scrollbar">
             <div class="flex items-center justify-between border-b border-border px-4 py-3 sm:px-5 sm:py-4"><div class="min-w-0"><h3 id="report-config-title" class="text-base font-semibold">Relatório geral</h3><p class="mt-1 truncate text-xs text-muted-foreground">Defina os parâmetros da apresentação.</p></div><button type="button" x-on:click="reportConfigOpen = false" aria-label="Fechar configuração do relatório" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"><i class="ph ph-x text-lg" aria-hidden="true"></i></button></div>
             <div class="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
-                <div class="sm:col-span-2"><label class="mb-1.5 block text-xs font-medium">Responsável</label><x-system-select model="reportAssigneeId" :value="$reportAssigneeId" :options="$users->pluck('name', 'id')->all()" placeholder="Todos os usuários" icon="user" /></div>
+                <div class="sm:col-span-2"><label class="mb-1.5 block text-xs font-medium">Responsável</label><x-system-select model="reportAssigneeId" :value="$reportAssigneeId" :options="$activePanel === 'reports' ? $users->pluck('name', 'id')->all() : []" placeholder="Todos os usuários" icon="user" /></div>
                 <div>
                     <label for="report-start-date" class="mb-1.5 block text-xs font-medium">Data inicial</label>
                     <x-task-date-field id="report-start-date" model="reportStartDate" label="data inicial" :live="true" />
@@ -1214,7 +1214,7 @@
                     <div class="space-y-3">
                         <div>
                             <label class="mb-1 block text-[11px] font-medium text-foreground">Responsável</label>
-                            <x-system-select model="filterAssigneeId" :value="$filterAssigneeId" :options="$users->pluck('name', 'id')->all()" placeholder="Todos" icon="user" />
+                            <x-system-select model="filterAssigneeId" :value="$filterAssigneeId" :options="$activePanel === 'tasks' ? $users->pluck('name', 'id')->all() : []" placeholder="Todos" icon="user" />
                         </div>
                         <div>
                             <label class="mb-1 block text-[11px] font-medium text-foreground">Categoria</label>
@@ -1594,7 +1594,7 @@
                         <div x-show="open" x-cloak x-transition.opacity.scale.98.origin.top.duration.180ms class="absolute left-0 z-50 mt-1 w-[min(16rem,calc(100vw-2.5rem))] rounded-md border border-border bg-popover p-1.5 text-popover-foreground shadow-md sm:left-auto sm:right-0 sm:w-64">
                             <p class="px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Designar usuários</p>
                             <div class="max-h-[clamp(4rem,calc(100dvh-10rem),12rem)] overflow-y-auto custom-scrollbar">
-                                @forelse ($users as $user)
+                                @forelse ($creatingTask || $form->taskId ? $users : [] as $user)
                                     <button type="button" wire:click.stop="toggleAssignee({{ $user->id }})" class="flex w-full items-center gap-2 rounded-sm px-2 py-2 text-left text-xs transition-colors hover:bg-accent">
                                         <span class="min-w-0 flex-1 truncate">{{ $user->name }}</span>
                                         @if (in_array($user->id, array_map('intval', $form->assigneeIds), true))<i class="ph ph-check text-sm" aria-hidden="true"></i>@endif

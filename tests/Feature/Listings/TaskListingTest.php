@@ -37,6 +37,21 @@ class TaskListingTest extends TestCase
             ->assertSee('Período dos gráficos')->assertSee('independentemente do período dos gráficos.');
     }
 
+    public function test_member_options_load_only_for_the_active_panel_or_task_editor(): void
+    {
+        $team = Team::factory()->create();
+        $user = User::factory()->forTeam($team)->create();
+        $member = User::factory()->forTeam($team)->create(['name' => 'Responsável da equipe']);
+        Livewire::actingAs($user)->test(TaskManager::class, ['team' => $team])
+            ->call('selectPanel', 'announcements')->assertDontSee($member->name)
+            ->assertViewHas('users', fn ($users) => $users->isEmpty())
+            ->call('selectPanel', 'my-work')->assertDontSee($member->name)
+            ->call('openCreate')->assertSee($member->name)
+            ->call('closeModal')->assertDontSee($member->name)
+            ->call('selectPanel', 'reports')->assertSee($member->name)
+            ->call('selectPanel', 'documents')->assertDontSee($member->name);
+    }
+
     public function test_task_listing_is_paginated_and_filtered_by_search(): void
     {
         $team = Team::factory()->create();

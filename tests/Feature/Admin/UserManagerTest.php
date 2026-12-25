@@ -18,6 +18,20 @@ class UserManagerTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_user_list_is_paginated_and_search_resets_the_page(): void
+    {
+        $admin = User::factory()->admin()->create();
+        User::factory()->count(20)->create();
+        $member = User::factory()->create(['name' => 'Zuleica', 'email' => 'zuleica@example.org']);
+
+        Livewire::actingAs($admin)->test(UserManager::class)
+            ->assertViewHas('users', fn ($users) => $users->count() === 20 && $users->total() === 22)
+            ->call('nextPage', 'usersPage')->assertSet('paginators.usersPage', 2)
+            ->set('search', 'ZULEICA@')->assertSet('paginators.usersPage', 1)
+            ->assertSee($member->name)->assertDontSee($admin->email)
+            ->set('search', 'Zuleica')->assertSee($member->email);
+    }
+
     public function test_admin_can_promote_and_demote_users_while_one_admin_remains(): void
     {
         $admin = User::factory()->admin()->create();

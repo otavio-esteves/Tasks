@@ -70,6 +70,9 @@ class TaskManager extends Component
     public TaskForm $form;
 
     #[Locked]
+    public bool $creatingTask = false;
+
+    #[Locked]
     public array $originalTask = [];
 
     #[Locked]
@@ -696,10 +699,17 @@ class TaskManager extends Component
         }
     }
 
+    public function openCreate(): void
+    {
+        $this->authorize('create', [Task::class, $this->team]);
+        $this->resetForm();
+        $this->creatingTask = true;
+    }
+
     public function resetForm(): void
     {
         $this->form->reset();
-        $this->reset(['pendingAttachments', 'originalTask', 'historyOpen']);
+        $this->reset(['pendingAttachments', 'originalTask', 'historyOpen', 'creatingTask']);
         $this->resetValidation();
         $this->resetPage('taskHistoryPage');
     }
@@ -864,6 +874,8 @@ class TaskManager extends Component
         }
 
         $this->notificationCount = $countNotifications->handle($currentUser, $isPublicVisitor);
+        $needsEditor = ! $isPublicVisitor && ($this->creatingTask || $this->form->taskId !== null);
+        $needsFilters = in_array($this->activePanel, ['tasks', 'indicators'], true);
 
         return view('livewire.team.task-manager', [
             'history' => $history,
@@ -873,10 +885,12 @@ class TaskManager extends Component
                 : new LengthAwarePaginator([], 0, 15),
             'summary' => $listing->summary,
             'monthlyTasks' => $listing->monthlyTasks,
-            'categories' => $this->team->categories,
+            'categories' => $needsFilters || $needsEditor ? $this->team->categories : collect(),
             'statusOptions' => TaskStatus::cases(),
             'teams' => $isPublicVisitor ? collect([$this->team]) : $listTeamOptions->handle(),
-            'users' => $listTeamUsers->handle($this->team->id),
+            'users' => $needsFilters || $needsEditor || $this->activePanel === 'reports'
+                ? $listTeamUsers->handle($this->team->id)
+                : collect(),
             'isPublicVisitor' => $isPublicVisitor,
         ])->layout('layouts.app');
     }

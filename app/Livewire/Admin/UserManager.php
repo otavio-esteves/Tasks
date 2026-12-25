@@ -18,11 +18,19 @@ use App\Livewire\Concerns\InteractsWithFriendlyExceptions;
 use App\Models\User;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Livewire\Component;
+use Livewire\WithPagination;
 use Throwable;
 
 class UserManager extends Component
 {
-    use AuthorizesRequests, InteractsWithFriendlyExceptions;
+    use AuthorizesRequests, InteractsWithFriendlyExceptions, WithPagination;
+
+    public string $search = '';
+
+    public function updatingSearch(): void
+    {
+        $this->resetPage('usersPage');
+    }
 
     public bool $isCreateOpen = false;
 
@@ -168,8 +176,8 @@ class UserManager extends Component
         $this->authorize('viewAny', User::class);
 
         return view('livewire.admin.user-manager', [
-            'users' => $listUsers->handle(),
-            'teams' => $listTeamOptions->handle(),
+            'users' => $listUsers->handle($this->search),
+            'teams' => $this->isCreateOpen || $this->isTeamEditOpen ? $listTeamOptions->handle() : collect(),
         ]);
     }
 
