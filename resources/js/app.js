@@ -5,7 +5,4 @@ import './category-checklist';
 import './task-date-field';
 import './task-progress-chart';
 import './upload-batch';
-import '@phosphor-icons/web/regular';
-import '@phosphor-icons/web/bold';
-import '@phosphor-icons/web/fill';
-import '@phosphor-icons/web/duotone';
+import 'virtual:task-icons.css';
