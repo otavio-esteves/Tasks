@@ -38,5 +38,6 @@
         </div>
 
         <x-confirmation-dialog />
+        <x-loading-indicator />
     </body>
 </html>

@@ -11,7 +11,7 @@
     <div wire:ignore x-cloak>
         <ul x-ref="list" class="max-h-[min(40dvh,20rem)] space-y-2 overflow-y-auto custom-scrollbar" aria-label="Etapas do checklist">
             <template x-for="(item, index) in items" :key="index">
-                <li class="flex items-center rounded-md border border-border bg-card text-card-foreground shadow-sm"
+                <li class="checklist-item flex items-center rounded-md border border-border bg-card text-card-foreground shadow-sm"
                     :data-editing="editing === index ? 'true' : null">
                     <button type="button" x-show="editing !== index" x-on:click="edit(index)" :disabled="editing !== null"
                         :aria-label="'Editar ' + item" title="Editar etapa"
@@ -39,7 +39,7 @@
                     <div x-show="editing === index" class="flex min-w-0 flex-1 items-center gap-1 p-1.5">
                         <input type="text" x-model="editLabel" aria-label="Nome da etapa"
                             x-on:keydown.enter.prevent="if (!$event.isComposing) finishEdit()" x-on:keydown.escape.prevent="cancelEdit()"
-                            class="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm outline-none focus:ring-2 focus:ring-ring">
+                            class="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm outline-none">
                         <button type="button" x-on:click="finishEdit()" aria-label="Confirmar edição" title="Confirmar edição"
                             class="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring">
                             <i class="ph ph-check" aria-hidden="true"></i>
@@ -63,7 +63,7 @@
             <input id="category-checklist" x-ref="draft" x-model="draft" type="text" placeholder="Adicionar etapa..."
                 aria-label="Adicionar etapa" aria-describedby="category-checklist-help" :disabled="editing !== null"
                 x-on:keydown.enter.prevent="if (!$event.isComposing) add()"
-                class="h-9 min-w-0 flex-1 rounded-md border border-input bg-muted/60 px-3 text-sm shadow-sm outline-none placeholder:text-muted-foreground focus:bg-background focus:ring-2 focus:ring-ring disabled:opacity-50">
+                class="h-9 min-w-0 flex-1 rounded-md border border-input bg-muted/60 px-3 text-sm shadow-sm outline-none placeholder:text-muted-foreground disabled:opacity-50">
             <button type="button" x-on:click="add()" :disabled="editing !== null" aria-label="Adicionar item ao checklist"
                 class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground shadow transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
                 <i class="ph ph-plus font-bold" aria-hidden="true"></i>

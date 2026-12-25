@@ -1,4 +1,5 @@
 import './bootstrap';
+import './loading-indicator';
 import './task-checklist';
 import './category-checklist';
 import './task-date-field';

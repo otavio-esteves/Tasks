@@ -27,7 +27,7 @@
                     <i class="ph ph-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground" aria-hidden="true"></i>
                     <label for="team-search" class="sr-only">Buscar equipes</label>
                     <input id="team-search" wire:model.live.debounce.300ms="search" type="search" placeholder="Buscar equipes..."
-                        class="h-9 w-full rounded-md border border-input bg-muted/50 py-2 pl-9 pr-3 text-sm shadow-sm outline-none placeholder:text-muted-foreground focus:border-ring focus:bg-background focus:ring-1 focus:ring-ring">
+                        class="h-9 w-full rounded-md border border-input bg-muted/50 py-2 pl-9 pr-3 text-sm shadow-sm outline-none placeholder:text-muted-foreground">
                 </div>
 
                 <span class="text-xs text-muted-foreground">{{ $teams->total() }} {{ $teams->total() === 1 ? 'equipe cadastrada' : 'equipes cadastradas' }}</span>
@@ -156,7 +156,7 @@
                                 @foreach ($teamIcons as $icon)
                                     <label class="cursor-pointer">
                                         <input type="radio" wire:model="form.icon" value="{{ $icon }}" class="peer sr-only">
-                                        <span class="flex h-9 items-center justify-center rounded-md border border-input bg-muted/50 text-muted-foreground transition-colors hover:bg-accent peer-checked:border-ring peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring">
+                                        <span class="flex h-9 items-center justify-center rounded-md border border-input bg-muted/50 text-muted-foreground transition-colors hover:bg-accent peer-checked:border-ring peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:bg-foreground/20 peer-focus-visible:text-foreground peer-checked:peer-focus-visible:bg-primary peer-checked:peer-focus-visible:text-primary-foreground peer-focus-visible:scale-95">
                                             <i class="ph-duotone ph-{{ $icon }} text-lg" aria-hidden="true"></i>
                                         </span>
                                         <span class="sr-only">Selecionar ícone {{ $icon }}</span>
@@ -169,14 +169,14 @@
                         <div class="space-y-1.5">
                             <label for="team-name" class="text-xs font-medium text-foreground">Nome da equipe</label>
                             <input id="team-name" type="text" wire:model="form.name" autocomplete="off"
-                                class="h-9 w-full rounded-md border border-input bg-muted/50 px-3 text-sm shadow-sm outline-none placeholder:text-muted-foreground focus:border-ring focus:bg-background focus:ring-1 focus:ring-ring">
+                                class="h-9 w-full rounded-md border border-input bg-muted/50 px-3 text-sm shadow-sm outline-none placeholder:text-muted-foreground">
                             @error('form.name') <p class="text-xs text-destructive">{{ $message }}</p> @enderror
                         </div>
 
                         <div class="space-y-1.5">
                             <label for="team-description" class="text-xs font-medium text-foreground">Descrição <span class="font-normal text-muted-foreground">(opcional)</span></label>
                             <textarea id="team-description" wire:model="form.description" rows="4"
-                                class="w-full resize-none rounded-md border border-input bg-muted/50 px-3 py-2 text-sm shadow-sm outline-none placeholder:text-muted-foreground focus:border-ring focus:bg-background focus:ring-1 focus:ring-ring"></textarea>
+                                class="w-full resize-none rounded-md border border-input bg-muted/50 px-3 py-2 text-sm shadow-sm outline-none placeholder:text-muted-foreground"></textarea>
                             @error('form.description') <p class="text-xs text-destructive">{{ $message }}</p> @enderror
                         </div>
                     </div>

@@ -151,7 +151,7 @@
                         <x-primary-button x-bind:disabled="uploading || selectionError !== '' || $wire.pendingFiles.length === 0" wire:loading.attr="disabled" wire:target="uploadDocuments" class="gap-2">
                             <i class="ph ph-upload-simple text-base" aria-hidden="true"></i>
                             <span wire:loading.remove wire:target="uploadDocuments">Enviar arquivos</span>
-                            <span wire:loading wire:target="uploadDocuments" role="status">Enviando…</span>
+                            <span wire:loading.flex wire:target="uploadDocuments" class="loading-status" role="status">Enviando…</span>
                         </x-primary-button>
                     @endif
                 </div>

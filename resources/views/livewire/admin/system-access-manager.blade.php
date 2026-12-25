@@ -14,8 +14,8 @@
             </div>
             <label class="relative inline-flex cursor-pointer items-center">
                 <input type="checkbox" wire:model.live="loginRequired" class="peer sr-only">
-                <span class="h-6 w-10 rounded-full border border-input bg-muted transition-colors peer-checked:border-primary peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring"></span>
-                <span class="absolute left-1 h-4 w-4 rounded-full bg-background shadow-sm transition-transform peer-checked:translate-x-4"></span>
+                <span class="h-6 w-10 rounded-full border border-input bg-muted transition-colors peer-checked:border-primary peer-checked:bg-primary peer-focus-visible:bg-foreground/30 peer-checked:peer-focus-visible:bg-primary"></span>
+                <span class="absolute left-1 h-4 w-4 rounded-full bg-background shadow-sm transition-transform peer-checked:translate-x-4 peer-focus-visible:scale-75"></span>
                 <span class="sr-only">Exigir login</span>
             </label>
         </div>

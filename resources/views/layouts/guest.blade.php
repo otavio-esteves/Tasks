@@ -40,5 +40,6 @@
                 @endunless
             </div>
         </div>
+        <x-loading-indicator />
     </body>
 </html>

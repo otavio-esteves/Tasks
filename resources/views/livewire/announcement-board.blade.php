@@ -17,13 +17,13 @@
                 <div>
                     <label for="announcement-title" class="mb-1.5 block text-sm font-medium">Título</label>
                     <input id="announcement-title" wire:model="title" type="text" maxlength="160" required x-init="$el.focus()"
-                        class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring" @error('title') aria-invalid="true" aria-describedby="announcement-title-error" @enderror>
+                        class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm outline-none" @error('title') aria-invalid="true" aria-describedby="announcement-title-error" @enderror>
                     @error('title') <p id="announcement-title-error" class="mt-1 text-xs text-red-700 dark:text-red-300">{{ $message }}</p> @enderror
                 </div>
                 <div>
                     <label for="announcement-body" class="mb-1.5 block text-sm font-medium">Mensagem</label>
                     <textarea id="announcement-body" wire:model="body" rows="5" maxlength="5000" required
-                        class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring" @error('body') aria-invalid="true" aria-describedby="announcement-body-error" @enderror></textarea>
+                        class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none" @error('body') aria-invalid="true" aria-describedby="announcement-body-error" @enderror></textarea>
                     @error('body') <p id="announcement-body-error" class="mt-1 text-xs text-red-700 dark:text-red-300">{{ $message }}</p> @enderror
                 </div>
                 <div class="flex flex-wrap justify-end gap-2">

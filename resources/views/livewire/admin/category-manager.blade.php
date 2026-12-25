@@ -27,7 +27,7 @@
                     <i class="ph ph-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground" aria-hidden="true"></i>
                     <label for="category-search" class="sr-only">Buscar categorias</label>
                     <input id="category-search" wire:model.live.debounce.300ms="search" type="search" placeholder="Buscar categorias..."
-                        class="h-9 w-full rounded-md border border-input bg-muted/50 py-2 pl-9 pr-3 text-sm shadow-sm outline-none placeholder:text-muted-foreground focus:border-ring focus:bg-background focus:ring-1 focus:ring-ring">
+                        class="h-9 w-full rounded-md border border-input bg-muted/50 py-2 pl-9 pr-3 text-sm shadow-sm outline-none placeholder:text-muted-foreground">
                 </div>
 
                 <span class="text-xs text-muted-foreground">{{ $categories->total() }} {{ $categories->total() === 1 ? 'categoria cadastrada' : 'categorias cadastradas' }}</span>
@@ -156,14 +156,14 @@
                             <div class="space-y-1.5">
                                 <label for="category-name" class="text-xs font-medium text-foreground">Nome da categoria</label>
                                 <input id="category-name" type="text" wire:model="form.name" autocomplete="off"
-                                    class="h-9 w-full rounded-md border border-input bg-muted/50 px-3 text-sm shadow-sm outline-none placeholder:text-muted-foreground focus:border-ring focus:bg-background focus:ring-1 focus:ring-ring">
+                                    class="h-9 w-full rounded-md border border-input bg-muted/50 px-3 text-sm shadow-sm outline-none placeholder:text-muted-foreground">
                                 @error('form.name') <p class="text-xs text-destructive">{{ $message }}</p> @enderror
                             </div>
 
                             <div class="space-y-1.5">
                                 <label for="category-description" class="text-xs font-medium text-foreground">Descrição <span class="font-normal text-muted-foreground">(opcional)</span></label>
                                 <textarea id="category-description" wire:model="form.description" rows="2"
-                                    class="w-full resize-none rounded-md border border-input bg-muted/50 px-3 py-2 text-sm shadow-sm outline-none placeholder:text-muted-foreground focus:border-ring focus:bg-background focus:ring-1 focus:ring-ring"></textarea>
+                                    class="w-full resize-none rounded-md border border-input bg-muted/50 px-3 py-2 text-sm shadow-sm outline-none placeholder:text-muted-foreground"></textarea>
                                 @error('form.description') <p class="text-xs text-destructive">{{ $message }}</p> @enderror
                             </div>
                         </div>

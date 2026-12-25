@@ -56,7 +56,7 @@ class DocumentLibrary extends Component
 
     public function placeholder(): string
     {
-        return '<p class="mx-auto max-w-6xl text-sm text-muted-foreground" role="status">Carregando documentos…</p>';
+        return '<p class="loading-status mx-auto max-w-6xl text-sm text-muted-foreground" role="status">Carregando documentos…</p>';
     }
 
     public function openFolder(?int $folderId): void

@@ -22,7 +22,7 @@
         x-on:keydown.enter="enter($event)"
         @error($model) aria-invalid="true" @enderror
         @class([
-            'w-full rounded-md border border-input bg-muted/50 shadow-sm outline-none focus:bg-background focus:ring-2 focus:ring-ring',
+            'w-full rounded-md border border-input bg-muted/50 shadow-sm outline-none',
             'h-8 pl-2 pr-7 text-xs' => $compact,
             'h-9 pl-9 pr-9 text-sm' => ! $compact,
         ])>

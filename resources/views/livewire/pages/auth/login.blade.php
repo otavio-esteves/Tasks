@@ -74,14 +74,14 @@ new #[Layout('layouts.guest')] class extends Component
     <form wire:submit="login">
         <div class="space-y-1.5">
             <x-input-label for="email" value="E-mail" />
-            <x-text-input wire:model="form.email" id="email" class="block w-full bg-muted/50 focus:bg-background" type="email" name="email" required autofocus autocomplete="username" placeholder="nome@empresa.com" />
+            <x-text-input wire:model="form.email" id="email" class="block w-full bg-muted/50" type="email" name="email" required autofocus autocomplete="username" placeholder="nome@empresa.com" />
             <x-input-error :messages="$errors->get('form.email')" />
         </div>
 
         <div class="mt-4 space-y-1.5">
             <x-input-label for="password" value="Senha" />
 
-            <x-text-input wire:model="form.password" id="password" class="block w-full bg-muted/50 focus:bg-background"
+            <x-text-input wire:model="form.password" id="password" class="block w-full bg-muted/50"
                             type="password"
                             name="password"
                             required autocomplete="current-password" />

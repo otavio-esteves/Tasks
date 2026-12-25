@@ -4,7 +4,7 @@
 
 @layer components {
     .system-checkbox {
-        @apply h-4 w-4 shrink-0 cursor-pointer appearance-none rounded-sm border border-foreground/40 bg-background shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background checked:border-primary checked:bg-primary;
+        @apply h-4 w-4 shrink-0 cursor-pointer appearance-none rounded-sm border border-foreground/40 bg-background shadow-sm transition-colors checked:border-primary checked:bg-primary;
     }
 
     .system-checkbox:checked {
@@ -13,6 +13,32 @@
         background-repeat: no-repeat;
         background-size: 0.75rem;
     }
+}
+
+:is(input, textarea, select, button[data-field]).border-input,
+.system-checkbox {
+    box-shadow: var(--tw-shadow, none);
+    transition: background-color 140ms ease-out;
+}
+
+:is(input, textarea, select, button[data-field]).border-input:focus {
+    border-color: hsl(var(--input));
+    background-color: hsl(var(--foreground) / 0.1);
+    outline: 2px solid transparent;
+}
+
+.system-checkbox:focus {
+    outline: 2px solid transparent;
+}
+
+.system-checkbox:focus:not(:checked) {
+    border-color: hsl(var(--foreground) / 0.4);
+    background-color: hsl(var(--foreground) / 0.15);
+}
+
+label:has(.system-checkbox:focus-visible) {
+    background-color: hsl(var(--foreground) / 0.08);
+    border-radius: 0.325rem;
 }
 
 :root {
@@ -108,9 +134,107 @@
     }
 }
 
+/* Livewire navigation and in-page requests share the same colour and height. */
+:root #nprogress .bar {
+    background: hsl(var(--foreground));
+}
+
+:root #nprogress .peg {
+    display: none;
+}
+
+.loading-indicator {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 1031;
+    height: 2px;
+    overflow: hidden;
+    pointer-events: none;
+    background-color: hsl(var(--foreground) / 0.12);
+    visibility: hidden;
+}
+
+:root[data-loading] .loading-indicator {
+    visibility: visible;
+}
+
+.loading-indicator::after {
+    content: '';
+    display: block;
+    width: 32%;
+    height: 100%;
+    background: hsl(var(--foreground));
+}
+
+.loading-status {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.loading-status::before {
+    content: '';
+    width: 1em;
+    height: 1em;
+    flex-shrink: 0;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    button:active:not(:disabled) {
+        animation: press 100ms ease-out forwards;
+    }
+
+    :root[data-loading] .loading-indicator::after {
+        animation: loading-bar 1s ease-in-out infinite;
+    }
+
+    .loading-status::before {
+        animation: loading-spin 800ms linear infinite;
+    }
+
+    :where([role="dialog"][aria-modal="true"]:not([x-show]) > div,
+        dialog[open], .checklist-item, [role="status"]:not(.loading-indicator)) {
+        animation: enter 160ms ease-out;
+    }
+
+    dialog[open]::backdrop {
+        animation: fade-in 140ms ease-out;
+    }
+
+    @keyframes press {
+        to { scale: 0.98; }
+    }
+
+    @keyframes loading-spin {
+        to { transform: rotate(1turn); }
+    }
+
+    @keyframes loading-bar {
+        from { transform: translateX(-100%); }
+        to { transform: translateX(320%); }
+    }
+
+    @keyframes enter {
+        from { opacity: 0; translate: 0 4px; }
+        to { opacity: 1; translate: 0; }
+    }
+
+    @keyframes fade-in {
+        from { opacity: 0; }
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
-    #sidebar,
-    #sidebarOverlay {
+    *, *::before, *::after {
+        animation-duration: 1ms !important;
+        animation-iteration-count: 1 !important;
         transition-duration: 1ms !important;
+    }
+
+    .loading-indicator::after {
+        width: 100%;
     }
 }
