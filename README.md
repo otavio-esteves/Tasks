@@ -14,7 +14,7 @@ Aplicação Laravel 12 + Livewire 3 para organizar o trabalho de qualquer organi
 Abra **Avisos** pelo menu lateral para ver tarefas com prazo vencido nas equipes às quais você tem acesso. A data de vencimento conta como dia válido. Administradores também podem publicar comunicados gerais no mural.
 O número ao lado de **Avisos** soma os comunicados publicados e as tarefas vencidas visíveis para a sessão.
 
-Em **Administração → Categorias**, administradores podem cadastrar um checklist padrão por categoria. Digite uma etapa por linha e salve. Ao escolher a categoria em uma nova tarefa, a equipe recebe uma cópia editável dessas etapas. Para remover o modelo, apague as linhas e salve a categoria.
+Em **Administração → Categorias**, administradores podem cadastrar um checklist padrão por categoria. Adicione, edite ou reordene as etapas e salve a categoria. Ao escolher a categoria em uma nova tarefa, a equipe recebe uma cópia editável dessas etapas. Para remover o modelo, exclua todas as etapas e salve a categoria.
 
 Em **Documentos**, ao lado do botão do menu lateral, membros autenticados podem criar pastas e enviar ou baixar arquivos na biblioteca da equipe atual.
 

@@ -129,8 +129,8 @@
 
     @if($isModalOpen)
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 backdrop-blur-sm sm:p-4" role="dialog" aria-modal="true" aria-labelledby="category-modal-title">
-            <div class="max-h-[calc(100dvh-1rem)] w-full max-w-lg overflow-y-auto rounded-shadcn border border-border bg-background text-foreground shadow-lg custom-scrollbar">
-                <div class="flex items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5 sm:py-4">
+            <div class="max-h-[calc(100dvh-1rem)] w-full max-w-3xl flex flex-col overflow-hidden rounded-shadcn border border-border bg-background text-foreground shadow-lg">
+                <div class="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5 sm:py-4">
                     <div class="min-w-0">
                         <h2 id="category-modal-title" class="text-base font-semibold tracking-tight">{{ $form->selected_id ? 'Editar categoria' : 'Nova categoria' }}</h2>
                         <p class="mt-0.5 truncate text-xs text-muted-foreground">{{ $form->selected_id ? 'Atualize os dados da categoria selecionada.' : 'Defina a equipe responsável e os dados da categoria.' }}</p>
@@ -141,45 +141,37 @@
                     </button>
                 </div>
 
-                <form wire:submit="store">
-                    <div class="space-y-4 p-4 sm:px-5 sm:py-5">
-                        @error('form.conflict') <p role="alert" class="text-sm text-destructive">{{ $message }}</p> @enderror
-                        <div class="space-y-1.5">
-                            <label for="category-team" class="text-xs font-medium text-foreground">Equipe responsável</label>
-                            <x-system-select id="category-team" :deferred="true" model="form.team_id" :value="$form->team_id" :options="$teams->pluck('name', 'id')->all()" placeholder="Selecione uma equipe..." icon="users-three" />
-                            @error('form.team_id') <p class="text-xs text-destructive">{{ $message }}</p> @enderror
+                <form wire:submit="store" class="flex min-h-0 flex-col"
+                    x-data="categoryChecklist($wire, @js(\App\Domain\Categories\DefaultChecklists::MAX_ITEMS), @js(\App\Domain\Categories\DefaultChecklists::MAX_LABEL_LENGTH))"
+                    x-on:submit.capture="prepareSubmit($event)">
+                    <div class="min-h-0 overflow-y-auto custom-scrollbar md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+                        <div class="space-y-4 p-4 sm:p-5">
+                            @error('form.conflict') <p role="alert" class="text-sm text-destructive">{{ $message }}</p> @enderror
+                            <div class="space-y-1.5">
+                                <label for="category-team" class="text-xs font-medium text-foreground">Equipe responsável</label>
+                                <x-system-select id="category-team" :deferred="true" model="form.team_id" :value="$form->team_id" :options="$teams->pluck('name', 'id')->all()" placeholder="Selecione uma equipe..." icon="users-three" />
+                                @error('form.team_id') <p class="text-xs text-destructive">{{ $message }}</p> @enderror
+                            </div>
+
+                            <div class="space-y-1.5">
+                                <label for="category-name" class="text-xs font-medium text-foreground">Nome da categoria</label>
+                                <input id="category-name" type="text" wire:model="form.name" autocomplete="off"
+                                    class="h-9 w-full rounded-md border border-input bg-muted/50 px-3 text-sm shadow-sm outline-none placeholder:text-muted-foreground focus:border-ring focus:bg-background focus:ring-1 focus:ring-ring">
+                                @error('form.name') <p class="text-xs text-destructive">{{ $message }}</p> @enderror
+                            </div>
+
+                            <div class="space-y-1.5">
+                                <label for="category-description" class="text-xs font-medium text-foreground">Descrição <span class="font-normal text-muted-foreground">(opcional)</span></label>
+                                <textarea id="category-description" wire:model="form.description" rows="2"
+                                    class="w-full resize-none rounded-md border border-input bg-muted/50 px-3 py-2 text-sm shadow-sm outline-none placeholder:text-muted-foreground focus:border-ring focus:bg-background focus:ring-1 focus:ring-ring"></textarea>
+                                @error('form.description') <p class="text-xs text-destructive">{{ $message }}</p> @enderror
+                            </div>
                         </div>
 
-                        <div class="space-y-1.5">
-                            <label for="category-name" class="text-xs font-medium text-foreground">Nome da categoria</label>
-                            <input id="category-name" type="text" wire:model="form.name" autocomplete="off"
-                                class="h-9 w-full rounded-md border border-input bg-muted/50 px-3 text-sm shadow-sm outline-none placeholder:text-muted-foreground focus:border-ring focus:bg-background focus:ring-1 focus:ring-ring">
-                            @error('form.name') <p class="text-xs text-destructive">{{ $message }}</p> @enderror
-                        </div>
-
-                        <div class="space-y-1.5">
-                            <label for="category-description" class="text-xs font-medium text-foreground">Descrição <span class="font-normal text-muted-foreground">(opcional)</span></label>
-                            <textarea id="category-description" wire:model="form.description" rows="2"
-                                class="w-full resize-none rounded-md border border-input bg-muted/50 px-3 py-2 text-sm shadow-sm outline-none placeholder:text-muted-foreground focus:border-ring focus:bg-background focus:ring-1 focus:ring-ring"></textarea>
-                            @error('form.description') <p class="text-xs text-destructive">{{ $message }}</p> @enderror
-                        </div>
-
-                        <div class="space-y-1.5">
-                            <label for="category-checklist" class="text-xs font-medium text-foreground">Checklist padrão <span class="font-normal text-muted-foreground">(opcional)</span></label>
-                            <textarea id="category-checklist" wire:model="form.defaultChecklist" rows="5"
-                                aria-describedby="category-checklist-help" aria-invalid="{{ $errors->has('form.defaultChecklist') ? 'true' : 'false' }}"
-                                class="w-full resize-y rounded-md border border-input bg-muted/50 px-3 py-2 text-sm shadow-sm outline-none focus:border-ring focus:bg-background focus:ring-1 focus:ring-ring"></textarea>
-                            <p id="category-checklist-help" class="text-xs text-muted-foreground">
-                                Uma etapa por linha. Até 100 etapas de 255 caracteres. As alterações valem para novas tarefas.
-                                @if ($form->selected_id && !empty($form->original['default_checklist']))
-                                    Para remover o modelo, apague todas as linhas e salve.
-                                @endif
-                            </p>
-                            @error('form.defaultChecklist') <p role="alert" class="text-xs text-destructive">{{ $message }}</p> @enderror
-                        </div>
+                        @include('livewire.admin.partials.category-checklist')
                     </div>
 
-                    <div class="grid grid-cols-2 gap-2 border-t border-border bg-muted/30 px-4 py-3 sm:flex sm:justify-end sm:px-5">
+                    <div class="grid shrink-0 grid-cols-2 gap-2 border-t border-border bg-muted/30 px-4 py-3 sm:flex sm:justify-end sm:px-5">
                         <button type="button" wire:click="closeModal"
                             class="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-4 text-sm font-medium shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                             Cancelar
