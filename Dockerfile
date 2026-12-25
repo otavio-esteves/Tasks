@@ -51,7 +51,7 @@ RUN apt-get update \
         libpq5 \
         libzip4 \
     && rm -rf /var/lib/apt/lists/* \
-    && a2enmod rewrite \
+    && a2enmod rewrite headers \
     && a2dissite 000-default \
     && sed -i 's#${APACHE_LOG_DIR}/error.log#/proc/self/fd/2#' /etc/apache2/apache2.conf \
     && echo 'ServerName localhost' > /etc/apache2/conf-available/tasks-servername.conf \
