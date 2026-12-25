@@ -832,7 +832,7 @@
                     <h2 class="mt-1 text-2xl font-semibold tracking-tight">Panorama operacional</h2>
                     <p class="mt-1 text-sm text-muted-foreground">Distribuição atual das tarefas de {{ $team->name }}.</p>
                 </div>
-                <div class="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+                <div class="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                     <div class="min-w-40">
                         <label for="indicator-user-filter" class="mb-1 block text-[11px] font-medium text-muted-foreground">Responsável</label>
                         <x-system-select id="indicator-user-filter" model="filterAssigneeId" :value="$filterAssigneeId" :options="$users->pluck('name', 'id')->all()" placeholder="Todos" icon="user" />
@@ -851,18 +851,7 @@
                         <label class="mb-1 block text-[11px] font-medium text-muted-foreground">Urgência</label>
                         <x-system-select model="filterUrgent" :value="$filterUrgent" :options="['1' => 'Somente urgentes', '0' => 'Somente não urgentes']" placeholder="Todas" icon="warning-circle" />
                     </div>
-                    <div>
-                        <label for="indicator-start-date" class="mb-1 block text-[11px] font-medium text-muted-foreground">Data inicial</label>
-                        <x-task-date-field id="indicator-start-date" model="indicatorStartDate" label="data inicial dos indicadores" :live="true" />
-                    </div>
-                    <div>
-                        <label for="indicator-end-date" class="mb-1 block text-[11px] font-medium text-muted-foreground">Data final</label>
-                        <x-task-date-field id="indicator-end-date" model="indicatorEndDate" label="data final dos indicadores" :live="true" />
-                    </div>
                 </div>
-                @error('indicatorPeriod')
-                    <p class="mt-2 text-xs text-destructive" role="alert">{{ $message }}</p>
-                @enderror
             </div>
 
             <section class="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6" aria-label="Resumo das tarefas">
@@ -942,6 +931,23 @@
             </section>
 
             @include('livewire.team.task-completion-bars')
+            <fieldset class="mt-4 rounded-shadcn border border-border bg-card p-4">
+                <legend class="px-1 text-sm font-semibold">Período dos gráficos</legend>
+                <p class="mb-3 text-xs text-muted-foreground">As datas filtram apenas os gráficos de andamento, conclusão e tarefas por período.</p>
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <div>
+                        <label for="indicator-start-date" class="mb-1 block text-[11px] font-medium text-muted-foreground">Data inicial do período</label>
+                        <x-task-date-field id="indicator-start-date" model="indicatorStartDate" label="data inicial dos indicadores" :live="true" />
+                    </div>
+                    <div>
+                        <label for="indicator-end-date" class="mb-1 block text-[11px] font-medium text-muted-foreground">Data final do período</label>
+                        <x-task-date-field id="indicator-end-date" model="indicatorEndDate" label="data final dos indicadores" :live="true" />
+                    </div>
+                </div>
+                @error('indicatorPeriod')
+                    <p class="mt-2 text-xs text-destructive" role="alert">{{ $message }}</p>
+                @enderror
+            </fieldset>
             @include('livewire.team.task-progress-chart')
 
             @php
@@ -1028,7 +1034,7 @@
             <section class="mt-4 overflow-hidden rounded-shadcn border border-border bg-card shadow-sm" aria-labelledby="indicator-task-list-title">
                 <div class="border-b border-border px-4 py-3">
                     <h3 id="indicator-task-list-title" class="text-sm font-semibold">Tarefas dos indicadores</h3>
-                    <p class="mt-1 text-xs text-muted-foreground">{{ $tasks->total() }} registros encontrados com os filtros atuais.</p>
+                    <p class="mt-1 text-xs text-muted-foreground">{{ $tasks->total() }} registros com os filtros da equipe, independentemente do período dos gráficos.</p>
                 </div>
                 <div class="hidden overflow-x-auto sm:block">
                     <table class="w-full min-w-[42rem] text-left text-sm">

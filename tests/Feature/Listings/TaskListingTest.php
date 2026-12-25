@@ -20,6 +20,23 @@ class TaskListingTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_indicator_dates_only_filter_the_time_series(): void
+    {
+        $team = Team::factory()->create();
+        $user = User::factory()->forTeam($team)->create();
+        $category = Category::factory()->for($team)->create();
+        foreach (['2025-01-10', '2025-02-10'] as $date) {
+            Task::factory()->forCategory($category)->create(['start_date' => $date, 'due_date' => null]);
+        }
+
+        Livewire::actingAs($user)->test(TaskManager::class, ['team' => $team])
+            ->call('selectPanel', 'indicators')->set('indicatorStartDate', '2025-01-01')->set('indicatorEndDate', '2025-01-31')
+            ->assertViewHas('summary', fn ($summary) => $summary['total'] === 2)
+            ->assertViewHas('tasks', fn ($tasks) => $tasks->total() === 2)
+            ->assertViewHas('monthlyTasks', fn ($periods) => array_column($periods, 'value') === [1])
+            ->assertSee('Período dos gráficos')->assertSee('independentemente do período dos gráficos.');
+    }
+
     public function test_task_listing_is_paginated_and_filtered_by_search(): void
     {
         $team = Team::factory()->create();
