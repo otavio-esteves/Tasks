@@ -68,20 +68,35 @@ class AnnouncementBoardTest extends TestCase
         $admin = User::factory()->admin()->create();
 
         $component = Livewire::actingAs($admin)->test(AnnouncementBoard::class)
+            ->assertDontSeeHtml('aria-labelledby="announcement-form-title"')
             ->call('create')
+            ->assertSeeHtml('aria-labelledby="announcement-form-title"')
+            ->assertDontSeeHtml('wire:poll.60s.visible')
             ->call('save')
             ->assertHasErrors(['title' => 'required', 'body' => 'required'])
+            ->assertSeeHtml('aria-labelledby="announcement-form-title"')
             ->set('title', 'Horário de atendimento')
             ->set('body', 'A equipe atende das 8h às 17h.')
             ->call('save')
             ->assertHasNoErrors()
             ->assertDispatched('notification-count-changed')
+            ->assertDontSeeHtml('aria-labelledby="announcement-form-title"')
+            ->assertSeeHtml('wire:poll.60s.visible')
             ->assertSee('Aviso publicado.')
             ->assertSee('Horário de atendimento');
 
         $announcement = Announcement::query()->sole();
 
         $component->call('edit', $announcement->id)
+            ->assertSee('Editar aviso')
+            ->assertSet('title', 'Horário de atendimento')
+            ->set('body', 'Rascunho')
+            ->call('cancel')
+            ->assertDontSeeHtml('aria-labelledby="announcement-form-title"')
+            ->assertSet('body', '')
+            ->assertSet('editingId', null)
+            ->call('edit', $announcement->id)
+            ->assertSet('body', 'A equipe atende das 8h às 17h.')
             ->set('body', 'O atendimento termina às 16h.')
             ->call('save')
             ->assertSee('O atendimento termina às 16h.')
@@ -108,6 +123,7 @@ class AnnouncementBoardTest extends TestCase
         Livewire::actingAs($visitor)->test(AnnouncementBoard::class)
             ->assertSee('Comunicado geral')
             ->assertDontSee('Novo aviso')
+            ->assertDontSeeHtml('aria-labelledby="announcement-form-title"')
             ->call('create')->assertForbidden();
 
         Livewire::test(AnnouncementBoard::class)->call('edit', $announcement->id)->assertForbidden();
