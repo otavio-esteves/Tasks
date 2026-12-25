@@ -19,7 +19,7 @@
             <dialog wire:key="announcement-editor-{{ $editingId ?? 'new' }}" wire:ignore.self x-data
                 x-init="$el.showModal()" x-on:cancel.prevent="$refs.close.click()" x-on:keydown.escape.stop
                 aria-labelledby="announcement-form-title" aria-describedby="announcement-form-description"
-                class="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-md border border-border bg-background p-0 text-foreground shadow-md backdrop:bg-black/70 backdrop:backdrop-blur-sm">
+                class="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-shadcn border border-border bg-background p-0 text-foreground shadow-md backdrop:bg-black/70 backdrop:backdrop-blur-sm">
                 <div class="flex items-center gap-3 border-b border-border px-4 py-3 sm:px-5 sm:py-4">
                     <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-muted-foreground" aria-hidden="true">
                         <i class="ph ph-megaphone text-lg"></i>
@@ -99,7 +99,7 @@
                 @endforelse
             </ul>
             @if ($overdueTasks->hasPages())
-                <div class="mt-3">{{ $overdueTasks->links() }}</div>
+                <div class="mt-3">{{ $overdueTasks->links('vendor.pagination.tasks') }}</div>
             @endif
         </section>
 
@@ -150,7 +150,7 @@
                 @endforelse
             </div>
             @if ($announcements->hasPages())
-                <div class="mt-3">{{ $announcements->links() }}</div>
+                <div class="mt-3">{{ $announcements->links('vendor.pagination.tasks') }}</div>
             @endif
         </section>
     </div>

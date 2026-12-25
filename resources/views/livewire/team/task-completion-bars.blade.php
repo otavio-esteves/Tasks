@@ -41,7 +41,7 @@
         </ul>
 
         @if ($tasks->hasPages())
-            <div class="border-t border-border pt-3">{{ $tasks->links() }}</div>
+            <div class="border-t border-border pt-3">{{ $tasks->links('vendor.pagination.tasks') }}</div>
         @endif
     @else
         <p class="rounded-md bg-muted/50 px-4 py-6 text-center text-sm text-muted-foreground">Nenhuma tarefa encontrada.</p>

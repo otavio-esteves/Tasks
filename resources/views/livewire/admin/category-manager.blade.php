@@ -121,7 +121,7 @@
 
             @if($categories->hasPages())
                 <div class="border-t border-border px-4 py-3">
-                    {{ $categories->links() }}
+                    {{ $categories->links('vendor.pagination.tasks') }}
                 </div>
             @endif
         </section>

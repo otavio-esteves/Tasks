@@ -39,7 +39,7 @@
             @endforelse
         </div>
         @if ($users->hasPages())
-            <div class="border-t border-border px-4 py-3">{{ $users->links() }}</div>
+            <div class="border-t border-border px-4 py-3">{{ $users->links('vendor.pagination.tasks') }}</div>
         @endif
     </section>
 

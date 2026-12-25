@@ -125,7 +125,7 @@
 
             @if($teams->hasPages())
                 <div class="border-t border-border px-4 py-3">
-                    {{ $teams->links() }}
+                    {{ $teams->links('vendor.pagination.tasks') }}
                 </div>
             @endif
         </section>

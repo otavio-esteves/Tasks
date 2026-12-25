@@ -34,7 +34,7 @@
         <dialog wire:key="document-editor-{{ $editor }}" wire:ignore.self x-data="{ uploading: false, progress: 0, selectionError: '' }"
             x-init="$el.showModal()" x-on:cancel.prevent="$refs.close.click()" x-on:keydown.escape.stop
             aria-labelledby="document-editor-title"
-            class="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-md border border-border bg-background p-0 text-foreground shadow-md backdrop:bg-black/70 backdrop:backdrop-blur-sm">
+            class="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-shadcn border border-border bg-background p-0 text-foreground shadow-md backdrop:bg-black/70 backdrop:backdrop-blur-sm">
             <div class="flex items-center gap-3 border-b border-border px-4 py-3 sm:px-5 sm:py-4">
                 <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-muted-foreground" aria-hidden="true">
                     <i class="ph {{ $creatingFolder ? 'ph-folder-plus' : 'ph-upload-simple' }} text-lg"></i>
@@ -183,7 +183,7 @@
                             </li>
                         @endforeach
                     </ul>
-                    @if ($contents->folders->hasPages()) <div class="border-t border-border p-3">{{ $contents->folders->links() }}</div> @endif
+                    @if ($contents->folders->hasPages()) <div class="border-t border-border p-3">{{ $contents->folders->links('vendor.pagination.tasks') }}</div> @endif
                 </section>
             @endif
 
@@ -206,7 +206,7 @@
                             </li>
                         @endforeach
                     </ul>
-                    @if ($contents->documents->hasPages()) <div class="border-t border-border p-3">{{ $contents->documents->links() }}</div> @endif
+                    @if ($contents->documents->hasPages()) <div class="border-t border-border p-3">{{ $contents->documents->links('vendor.pagination.tasks') }}</div> @endif
                     <div class="flex justify-end border-t border-border bg-muted/30 px-4 py-3">
                         <a href="{{ route('teams.documents.download-all', ['team' => $team, 'folder' => $contents->folder?->id]) }}"
                             class="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-input bg-background px-3 text-sm font-medium shadow-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
