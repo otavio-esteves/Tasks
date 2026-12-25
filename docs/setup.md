@@ -33,7 +33,9 @@ E-mail: test@example.com
 Senha: password
 ```
 
-O seeder pode ser executado novamente com `./vendor/bin/sail artisan db:seed` para restaurar essa conta de desenvolvimento sem duplicá-la.
+Para restaurar apenas a conta local, execute `./vendor/bin/sail artisan db:seed --class=DevelopmentAccountSeeder`. Esse comando restabelece a senha e o vínculo principal com Operações.
+
+O seeder completo também cria a categoria de indicadores e as tarefas de demonstração ausentes. A migration `2026_12_25_000000_add_demo_key_to_tasks` adiciona uma chave única opcional para identificar essas tarefas após renomeação ou exclusão lógica. Em instalações antigas, a carga preserva registros com o mesmo título na equipe. Execute as migrations antes de repetir a carga.
 
 O nome padrão é **Tasks**. `APP_NAME` permite personalizar o nome mostrado no título, no login, na navegação e na tela Sobre. Cada instalação atende uma organização, que pode criar suas próprias equipes e categorias. Equipes são unidades internas de acesso; não são organizações independentes com isolamento de tenants.
 
