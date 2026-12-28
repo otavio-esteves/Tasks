@@ -1,5 +1,5 @@
 <aside class="min-w-0 border-t border-border bg-muted/40 p-4 sm:p-5 md:border-l md:border-t-0" aria-labelledby="category-checklist-title">
-    <div class="mb-4 flex items-start justify-between gap-3">
+    <div class="mb-4 flex flex-wrap items-start justify-between gap-3 [overflow-wrap:anywhere]">
         <div>
             <h3 id="category-checklist-title" class="text-sm font-semibold tracking-tight">Checklist padrão</h3>
             <p id="category-checklist-help" class="mt-0.5 text-xs text-muted-foreground">As etapas serão copiadas para novas tarefas.</p>

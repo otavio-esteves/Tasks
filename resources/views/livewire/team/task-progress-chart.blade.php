@@ -1,14 +1,14 @@
 <div wire:key="task-progress-{{ hash('sha256', json_encode($monthlyTasks, JSON_THROW_ON_ERROR)) }}"
     x-data="taskProgressChart(@js($monthlyTasks))">
 <section class="mt-4 rounded-shadcn border border-border bg-card p-3 text-card-foreground shadow-sm sm:p-5" aria-labelledby="task-progress-title">
-    <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
         <div>
             <h3 id="task-progress-title" class="text-base font-semibold tracking-tight">Andamento e conclusão</h3>
             <p id="task-progress-description" class="mt-1 text-xs text-muted-foreground">
                 Status atual das tarefas pela data inicial. A taxa é a porcentagem de tarefas concluídas em cada período.
             </p>
         </div>
-        <div class="w-full shrink-0 sm:w-44">
+        <div class="w-full max-w-full shrink-0 sm:w-44">
             <label for="indicator-grouping" class="mb-1 block text-[11px] font-medium text-muted-foreground">Agrupar por</label>
             <x-system-select id="indicator-grouping" model="indicatorGrouping" :value="$indicatorGrouping" :options="['daily' => 'Diário', 'weekly' => 'Semanal', 'monthly' => 'Mensal', 'yearly' => 'Anual']" icon="calendar" />
         </div>
@@ -21,8 +21,8 @@
         </ul>
 
         <div x-intersect.once="draw()"
-            class="relative h-56 min-w-0 sm:h-64">
-            <canvas wire:ignore x-ref="chart" role="img" aria-labelledby="task-progress-title" aria-describedby="task-progress-description"></canvas>
+            class="relative h-56 min-w-0 overflow-hidden sm:h-64">
+            <canvas wire:ignore x-ref="chart" class="max-w-full" role="img" aria-labelledby="task-progress-title" aria-describedby="task-progress-description"></canvas>
         </div>
 
         <details class="mt-3 border-t border-border pt-3 text-xs" x-on:toggle="showData = $el.open">

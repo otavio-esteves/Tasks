@@ -9,7 +9,7 @@
     <section class="overflow-hidden rounded-shadcn border border-border bg-card shadow-sm">
         <div class="flex flex-col items-stretch gap-3 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <div><h3 class="text-sm font-semibold">Usuários e equipes</h3><p class="mt-1 text-xs text-muted-foreground">Gerencie as equipes e o cargo de cada usuário. Pelo menos um administrador deve permanecer ativo.</p></div>
-            <button type="button" wire:click="openCreate" class="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90"><i class="ph ph-plus" aria-hidden="true"></i>Novo usuário</button>
+            <button type="button" wire:click="openCreate" class="inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90"><i class="ph ph-plus" aria-hidden="true"></i>Novo usuário</button>
         </div>
         <div class="border-b border-border px-4 py-3">
             <label class="sr-only" for="user-search">Buscar por nome ou e-mail</label>
@@ -23,14 +23,14 @@
                         <p class="truncate text-sm font-medium">{{ $user->name }}</p>
                         <p class="truncate text-xs text-muted-foreground">{{ $user->email }} · {{ collect([$user->team?->name])->filter()->merge($user->additionalTeams->pluck('name'))->join(', ') ?: 'Sem equipe' }}</p>
                     </div>
-                    <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+                    <div class="flex w-full flex-col gap-2 sm:w-auto sm:max-w-full sm:flex-row sm:flex-wrap sm:items-center">
                         <button type="button" wire:click="openTeamEdit({{ $user->id }})"
-                            class="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-input bg-background px-3 text-xs font-medium text-foreground shadow-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                            class="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md border border-input bg-background px-3 text-xs font-medium text-foreground shadow-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                             <i class="ph ph-users-three text-sm" aria-hidden="true"></i>Gerenciar equipes
                         </button>
-                        <div class="flex h-8 w-full shrink-0 items-center rounded-md border border-input bg-muted p-0.5 sm:w-auto" role="group" aria-label="Cargo de {{ $user->name }}">
-                            <button type="button" wire:click="setRole({{ $user->id }}, 'common')" class="h-6 flex-1 rounded-sm px-3 text-xs font-medium sm:flex-none {{ ! $user->is_admin ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground' }}">Comum</button>
-                            <button type="button" wire:click="setRole({{ $user->id }}, 'admin')" class="h-6 flex-1 rounded-sm px-3 text-xs font-medium sm:flex-none {{ $user->is_admin ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground' }}">Administrador</button>
+                        <div class="flex min-h-8 w-full flex-wrap items-center rounded-md border border-input bg-muted p-0.5 sm:w-auto" role="group" aria-label="Cargo de {{ $user->name }}">
+                            <button type="button" wire:click="setRole({{ $user->id }}, 'common')" class="min-h-6 min-w-0 flex-1 basis-auto rounded-sm px-1 text-xs font-medium [overflow-wrap:anywhere] sm:flex-none sm:px-2 {{ ! $user->is_admin ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground' }}">Comum</button>
+                            <button type="button" wire:click="setRole({{ $user->id }}, 'admin')" class="min-h-6 min-w-0 flex-1 basis-auto rounded-sm px-1 text-xs font-medium [overflow-wrap:anywhere] sm:flex-none sm:px-2 {{ $user->is_admin ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground' }}">Administrador</button>
                         </div>
                     </div>
                 </div>
@@ -72,9 +72,9 @@
                         @error('editTeamIds')<p class="text-xs text-destructive" role="alert">{{ $message }}</p>@enderror
                         @error('editTeamIds.*')<p class="text-xs text-destructive" role="alert">{{ $message }}</p>@enderror
                     </div>
-                    <div class="flex justify-end gap-2 border-t border-border bg-muted/30 px-4 py-3 sm:px-5">
-                        <button type="button" wire:click="closeTeamEdit" class="h-9 rounded-md border border-input bg-background px-4 text-sm font-medium shadow-sm hover:bg-accent">Cancelar</button>
-                        <button type="submit" class="h-9 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90">Salvar equipes</button>
+                    <div class="flex flex-wrap justify-end gap-2 border-t border-border bg-muted/30 px-4 py-3 sm:px-5">
+                        <button type="button" wire:click="closeTeamEdit" class="min-h-9 rounded-md border border-input bg-background px-4 text-sm font-medium shadow-sm hover:bg-accent">Cancelar</button>
+                        <button type="submit" class="min-h-9 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90">Salvar equipes</button>
                     </div>
                 </form>
             </div>
@@ -97,9 +97,9 @@
                             <div><label class="mb-1.5 block text-xs font-medium">Confirmar senha</label><input wire:model="passwordConfirmation" type="password" class="h-9 w-full rounded-md border border-input bg-muted/50 px-3 text-sm shadow-sm outline-none"></div>
                         </div>
                         <div><label class="mb-1.5 block text-xs font-medium">Equipe inicial</label><x-system-select model="teamId" :value="$teamId" :options="$teams->pluck('name', 'id')->all()" placeholder="Selecione uma equipe..." icon="users-three" /><p class="mt-1 text-xs text-muted-foreground">Outras equipes podem ser adicionadas após criar o usuário.</p>@error('teamId')<p class="mt-1 text-xs text-destructive">{{ $message }}</p>@enderror</div>
-                        <label class="flex cursor-pointer items-center justify-between rounded-md border border-border bg-muted/30 p-3"><span><span class="block text-sm font-medium">Administrador</span><span class="block text-xs text-muted-foreground">Acesso às configurações gerais do sistema.</span></span><input wire:model.live="isAdministrator" type="checkbox" class="system-checkbox"></label>
+                        <label class="flex cursor-pointer flex-wrap items-center justify-between rounded-md border border-border bg-muted/30 p-3 [overflow-wrap:anywhere]"><span><span class="block text-sm font-medium">Administrador</span><span class="block text-xs text-muted-foreground">Acesso às configurações gerais do sistema.</span></span><input wire:model.live="isAdministrator" type="checkbox" class="system-checkbox"></label>
                     </div>
-                    <div class="flex justify-end gap-2 border-t border-border bg-muted/30 px-4 py-3 sm:px-5"><button type="button" wire:click="closeCreate" class="h-9 rounded-md border border-input bg-background px-4 text-sm font-medium shadow-sm hover:bg-accent">Cancelar</button><button type="submit" class="h-9 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90">Criar usuário</button></div>
+                    <div class="flex flex-wrap justify-end gap-2 border-t border-border bg-muted/30 px-4 py-3 sm:px-5"><button type="button" wire:click="closeCreate" class="min-h-9 rounded-md border border-input bg-background px-4 text-sm font-medium shadow-sm hover:bg-accent">Cancelar</button><button type="submit" class="min-h-9 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90">Criar usuário</button></div>
                 </form>
             </div>
         </div>

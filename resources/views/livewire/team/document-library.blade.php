@@ -36,10 +36,10 @@
             aria-labelledby="document-editor-title"
             class="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-shadcn border border-border bg-background p-0 text-foreground shadow-md backdrop:bg-black/70 backdrop:backdrop-blur-sm">
             <div class="flex items-center gap-3 border-b border-border px-4 py-3 sm:px-5 sm:py-4">
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-muted-foreground" aria-hidden="true">
+                <span class="hidden h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-muted-foreground sm:flex" aria-hidden="true">
                     <i class="ph {{ $creatingFolder ? 'ph-folder-plus' : 'ph-upload-simple' }} text-lg"></i>
                 </span>
-                <div class="min-w-0 flex-1">
+                <div class="min-w-0 flex-1 [overflow-wrap:anywhere]">
                     <h2 id="document-editor-title" class="text-base font-semibold tracking-tight">{{ $creatingFolder ? 'Nova pasta' : 'Enviar arquivos' }}</h2>
                     <p class="mt-0.5 break-words text-xs text-muted-foreground">{{ $contents->folder->name ?? 'Biblioteca da equipe' }}</p>
                 </div>
@@ -136,19 +136,19 @@
                     @endif
                 </div>
 
-                <div class="grid grid-cols-2 gap-2 border-t border-border bg-muted/30 px-4 py-3 sm:flex sm:justify-end sm:px-5">
+                <div class="flex flex-wrap justify-end gap-2 border-t border-border bg-muted/30 px-4 py-3 sm:px-5">
                     <button type="button" wire:click="cancel" :disabled="uploading"
                         wire:loading.attr="disabled" wire:target="createFolder,uploadDocuments"
-                        class="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-4 text-sm font-medium shadow-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
+                        class="inline-flex min-h-9 grow items-center justify-center rounded-md border border-input bg-background px-4 text-sm sm:grow-0 font-medium shadow-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
                         Cancelar
                     </button>
                     @if ($creatingFolder)
-                        <x-primary-button wire:loading.attr="disabled" wire:target="createFolder" class="gap-2">
+                        <x-primary-button wire:loading.attr="disabled" wire:target="createFolder" class="h-auto min-h-9 grow gap-2 sm:grow-0">
                             <i class="ph ph-folder-plus text-base" aria-hidden="true"></i>
                             Criar pasta
                         </x-primary-button>
                     @else
-                        <x-primary-button x-bind:disabled="uploading || selectionError !== '' || $wire.pendingFiles.length === 0" wire:loading.attr="disabled" wire:target="uploadDocuments" class="gap-2">
+                        <x-primary-button x-bind:disabled="uploading || selectionError !== '' || $wire.pendingFiles.length === 0" wire:loading.attr="disabled" wire:target="uploadDocuments" class="h-auto min-h-9 grow gap-2 sm:grow-0">
                             <i class="ph ph-upload-simple text-base" aria-hidden="true"></i>
                             <span wire:loading.remove wire:target="uploadDocuments">Enviar arquivos</span>
                             <span wire:loading.flex wire:target="uploadDocuments" class="loading-status" role="status">Enviando…</span>

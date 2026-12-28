@@ -201,7 +201,7 @@
         class="fixed inset-0 z-40 bg-zinc-950/20 transition-opacity motion-reduce:transition-none dark:bg-black/50"></div>
 
     <aside id="sidebar"
-        class="fixed left-0 top-0 z-50 flex h-[100dvh] w-[calc(100vw-1rem)] max-w-[23.4rem] transform-gpu flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-lg transition-transform duration-300 ease-[var(--motion-ease)] motion-reduce:transition-none sm:w-[23.4rem]"
+        class="fixed left-0 top-0 z-50 flex h-[100dvh] w-[calc(100vw-1rem)] max-w-[min(23.4rem,calc(100vw-1rem))] transform-gpu flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-lg transition-transform duration-300 ease-[var(--motion-ease)] motion-reduce:transition-none sm:w-[23.4rem]"
         :inert="!sidebarOpen"
         :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'">
         
@@ -419,27 +419,27 @@
                             </p>
                         </div>
                         <button type="button" x-on:click="systemSettingsOpen = false" aria-label="Fechar configurações do sistema"
-                            class="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                             <i class="ph ph-x text-lg leading-none" aria-hidden="true"></i>
                         </button>
                     </div>
 
                     <div class="border-b border-border p-3 lg:hidden">
-                        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2 sm:grid-cols-4">
                             <button type="button" wire:click="selectSystemTab('teams')"
-                                class="h-9 rounded-md px-3 text-sm font-medium {{ $systemTab === 'teams' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground' }}">
+                                class="min-h-9 rounded-md px-2 text-sm font-medium [overflow-wrap:anywhere] {{ $systemTab === 'teams' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground' }}">
                                 Equipes
                             </button>
                             <button type="button" wire:click="selectSystemTab('categories')"
-                                class="h-9 rounded-md px-3 text-sm font-medium {{ $systemTab === 'categories' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground' }}">
+                                class="min-h-9 rounded-md px-2 text-sm font-medium [overflow-wrap:anywhere] {{ $systemTab === 'categories' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground' }}">
                                 Categorias
                             </button>
                             <button type="button" wire:click="selectSystemTab('users')"
-                                class="h-9 rounded-md px-3 text-sm font-medium {{ $systemTab === 'users' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground' }}">
+                                class="min-h-9 rounded-md px-2 text-sm font-medium [overflow-wrap:anywhere] {{ $systemTab === 'users' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground' }}">
                                 Usuários
                             </button>
                             <button type="button" wire:click="selectSystemTab('access')"
-                                class="h-9 rounded-md px-3 text-sm font-medium {{ $systemTab === 'access' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground' }}">
+                                class="min-h-9 rounded-md px-2 text-sm font-medium [overflow-wrap:anywhere] {{ $systemTab === 'access' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground' }}">
                                 Acesso
                             </button>
                         </div>
@@ -657,7 +657,7 @@
     </main>
 
     <header x-show="panelView === 'announcements'" x-cloak
-        class="z-20 flex min-h-[65px] shrink-0 items-center gap-3 border-b border-border bg-background px-3 py-3 sm:px-6">
+        class="z-20 flex min-h-[65px] shrink-0 flex-wrap items-center gap-2 border-b border-border bg-background px-3 py-3 sm:gap-3 sm:px-6">
         <button type="button" x-on:click="sidebarOpen = true" aria-label="Abrir menu lateral" class="flex h-10 w-10 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-md border border-input bg-background text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <i class="ph ph-list text-lg" aria-hidden="true"></i>
         </button>
@@ -671,16 +671,16 @@
 
     @if (! $isPublicVisitor)
     <header x-show="panelView === 'my-work'" x-cloak
-        class="z-20 flex min-h-[65px] shrink-0 items-center gap-3 border-b border-border bg-background px-3 py-3 sm:px-6">
+        class="z-20 flex min-h-[65px] shrink-0 flex-wrap items-center gap-2 border-b border-border bg-background px-3 py-3 sm:gap-3 sm:px-6">
         <button x-on:click="sidebarOpen = true" aria-label="Abrir menu lateral" class="flex h-10 w-10 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-md border border-input bg-background text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <i class="ph ph-list text-lg" aria-hidden="true"></i>
         </button>
         <x-documents-button />
-        <span class="min-w-0 flex-1 truncate font-semibold tracking-tight text-foreground">
+        <span class="min-w-0 flex-1 basis-24 truncate font-semibold tracking-tight text-foreground">
             Meu Trabalho <span class="font-normal text-muted-foreground">/ {{ auth()->user()->name }}</span>
         </span>
         <button type="button" x-on:click="openTaskModal()" data-testid="my-work-create-task"
-            class="flex h-10 sm:h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            class="flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium sm:min-h-8 text-primary-foreground shadow transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <i class="ph ph-plus text-sm" aria-hidden="true"></i>
             Nova tarefa
         </button>
@@ -703,7 +703,7 @@
                     default => count($myWorkStatuses).' status selecionados',
                 };
             @endphp
-            <div class="mb-3 w-full sm:w-64">
+            <div class="mb-3 w-full max-w-full sm:w-64">
                 <span id="my-work-status-label" class="mb-1 block text-[11px] font-medium text-foreground">Status</span>
                 <div class="relative" x-data="{ open: false }" x-on:click.outside="open = false"
                     x-on:keydown.escape.stop="open = false; $refs.trigger.focus()">
@@ -788,7 +788,7 @@
     <header x-show="panelView === 'indicators'" x-cloak
         class="z-20 grid min-h-[65px] shrink-0 grid-cols-1 items-center gap-3 border-b border-border bg-background px-3 py-3 sm:px-6 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:py-4">
         <div class="flex min-w-0 w-full items-center gap-2 md:w-auto">
-            <button x-on:click="sidebarOpen = true" aria-label="Abrir menu lateral" class="flex h-8 w-8 items-center justify-center rounded-md border border-input bg-background text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground">
+            <button x-on:click="sidebarOpen = true" aria-label="Abrir menu lateral" class="flex h-10 w-10 shrink-0 items-center sm:h-8 sm:w-8 justify-center rounded-md border border-input bg-background text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground">
                 <i class="ph ph-list text-lg" aria-hidden="true"></i>
             </button>
             <x-documents-button />
@@ -827,7 +827,7 @@
         x-transition:enter-start="opacity-0 translate-y-1"
         x-transition:enter-end="opacity-100 translate-y-0"
         class="flex-1 overflow-y-auto bg-muted/40 p-3 sm:p-6 custom-scrollbar">
-        <div class="mx-auto max-w-6xl">
+        <div class="mx-auto max-w-6xl [overflow-wrap:anywhere]">
             <div class="mb-6 flex flex-col gap-4">
                 <div>
                     <p class="text-xs font-medium uppercase tracking-wider text-muted-foreground">Visão da equipe</p>
@@ -835,31 +835,31 @@
                     <p class="mt-1 text-sm text-muted-foreground">Distribuição atual das tarefas de {{ $team->name }}.</p>
                 </div>
                 <div class="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                    <div class="min-w-40">
+                    <div class="min-w-0">
                         <label for="indicator-user-filter" class="mb-1 block text-[11px] font-medium text-muted-foreground">Responsável</label>
                         <x-assignee-select id="indicator-user-filter" picker="filter" :members="$users" :selected="$filterAssigneeId" :options="$assigneePicker === 'filter' ? $assigneeOptions : null" />
                     </div>
-                    <div class="min-w-40">
+                    <div class="min-w-0">
                         <label for="indicator-category-filter" class="mb-1 block text-xs font-medium text-muted-foreground">Categoria</label>
                         <x-system-select id="indicator-category-filter" model="filterCategoryId" :value="$filterCategoryId" :options="$categories->pluck('name', 'id')->all()" placeholder="Todas" icon="tag" />
                     </div>
-                    <div class="min-w-40">
+                    <div class="min-w-0">
                         <label for="indicator-status-filter" class="mb-1 block text-[11px] font-medium text-muted-foreground">Status</label>
                         <x-system-select id="indicator-status-filter" model="filterStatus" :value="$filterStatuses"
                             :options="collect($statusOptions)->mapWithKeys(fn ($status) => [$status->value => $status->label()])->all()"
                             placeholder="Todos" icon="clock" toggle-action="toggleFilterStatus" />
                     </div>
-                    <div class="min-w-40">
+                    <div class="min-w-0">
                         <label for="indicator-urgency-filter" class="mb-1 block text-xs font-medium text-muted-foreground">Urgência</label>
                         <x-system-select id="indicator-urgency-filter" model="filterUrgent" :value="$filterUrgent" :options="['1' => 'Somente urgentes', '0' => 'Somente não urgentes']" placeholder="Todas" icon="warning-circle" />
                     </div>
                 </div>
             </div>
 
-            <section class="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6" aria-label="Resumo das tarefas">
+            <section class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-3 lg:grid-cols-3 xl:grid-cols-6" aria-label="Resumo das tarefas">
                 @foreach ($teamIndicators as $indicator)
                     <article class="card-enter min-w-0 rounded-shadcn border border-border bg-card p-3 text-card-foreground shadow-sm sm:p-4" style="--entry-index: {{ min($loop->index, 5) }}">
-                        <div class="flex items-center justify-between text-muted-foreground"><span class="text-xs font-medium">{{ $indicator['label'] }}</span><i class="ph-duotone ph-{{ $indicator['icon'] }} text-base {{ $indicator['text'] }}" aria-hidden="true"></i></div>
+                        <div class="flex flex-wrap items-center justify-between gap-1 text-muted-foreground"><span class="text-xs font-medium [overflow-wrap:anywhere]">{{ $indicator['label'] }}</span><i class="ph-duotone ph-{{ $indicator['icon'] }} text-base {{ $indicator['text'] }}" aria-hidden="true"></i></div>
                         <p class="mt-3 text-2xl font-semibold tracking-tight">{{ $indicator['value'] }}</p>
                     </article>
                 @endforeach
@@ -867,16 +867,16 @@
 
             <section class="card-enter mt-4 rounded-shadcn border border-border bg-card p-3 text-card-foreground shadow-sm sm:p-5" aria-labelledby="team-chart-title"
                 x-data="{ inView: false }" x-intersect.once="inView = true" :class="{ 'chart-waiting': !inView }">
-                <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
                     <div><h3 id="team-chart-title" class="text-base font-semibold tracking-tight">Distribuição de tarefas</h3><p class="mt-1 text-xs text-muted-foreground">Comparação proporcional dos indicadores da equipe.</p></div>
-                    <div data-testid="indicator-chart-controls" class="flex h-8 max-w-full items-center overflow-x-auto rounded-md border border-input bg-background p-0.5" role="group" aria-label="Tipo de gráfico">
-                        <button type="button" x-on:click="indicatorChart = 'lines'" class="flex h-6 items-center gap-1.5 rounded-sm px-2 text-xs font-medium transition-colors" :class="indicatorChart === 'lines' ? 'bg-accent text-accent-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'" :aria-pressed="indicatorChart === 'lines'">
+                    <div data-testid="indicator-chart-controls" class="flex min-h-8 max-w-full flex-wrap items-center rounded-md border border-input bg-background p-0.5" role="group" aria-label="Tipo de gráfico">
+                        <button type="button" x-on:click="indicatorChart = 'lines'" class="flex min-h-6 items-center gap-1.5 rounded-sm px-2 text-xs font-medium transition-colors" :class="indicatorChart === 'lines' ? 'bg-accent text-accent-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'" :aria-pressed="indicatorChart === 'lines'">
                             <i class="ph ph-chart-bar-horizontal text-sm" aria-hidden="true"></i><span>Linhas</span>
                         </button>
-                        <button type="button" x-on:click="indicatorChart = 'columns'" class="flex h-6 items-center gap-1.5 rounded-sm px-2 text-xs font-medium transition-colors" :class="indicatorChart === 'columns' ? 'bg-accent text-accent-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'" :aria-pressed="indicatorChart === 'columns'">
+                        <button type="button" x-on:click="indicatorChart = 'columns'" class="flex min-h-6 items-center gap-1.5 rounded-sm px-2 text-xs font-medium transition-colors" :class="indicatorChart === 'columns' ? 'bg-accent text-accent-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'" :aria-pressed="indicatorChart === 'columns'">
                             <i class="ph ph-chart-bar text-sm" aria-hidden="true"></i><span>Colunas</span>
                         </button>
-                        <button type="button" x-on:click="indicatorChart = 'pie'" class="flex h-6 items-center gap-1.5 rounded-sm px-2 text-xs font-medium transition-colors" :class="indicatorChart === 'pie' ? 'bg-accent text-accent-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'" :aria-pressed="indicatorChart === 'pie'">
+                        <button type="button" x-on:click="indicatorChart = 'pie'" class="flex min-h-6 items-center gap-1.5 rounded-sm px-2 text-xs font-medium transition-colors" :class="indicatorChart === 'pie' ? 'bg-accent text-accent-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'" :aria-pressed="indicatorChart === 'pie'">
                             <i class="ph ph-chart-pie-slice text-sm" aria-hidden="true"></i><span>Pizza</span>
                         </button>
                     </div>
@@ -909,11 +909,11 @@
                         </div>
                     @endforeach
                 </div>
-                <div x-show="indicatorChart === 'pie'" x-cloak class="flex flex-col items-center justify-center gap-6 py-2 sm:flex-row" role="img" aria-label="Gráfico de pizza das tarefas por status">
-                    <div class="chart-urgent relative h-40 w-40 shrink-0 rounded-full sm:h-48 sm:w-48" style="--urgent-target: {{ $urgentPercentage }}%">
+                <div x-show="indicatorChart === 'pie'" x-cloak class="flex flex-col items-center justify-center gap-6 py-2 sm:flex-row sm:flex-wrap" role="img" aria-label="Gráfico de pizza das tarefas por status">
+                    <div class="chart-urgent relative aspect-square w-40 max-w-full shrink-0 rounded-full sm:w-48" style="--urgent-target: {{ $urgentPercentage }}%">
                         <div class="chart-status absolute inset-3 rounded-full border-4 border-card"
                             style="--pending-target: {{ $pendingEnd }}%; --progress-target: {{ $inProgressEnd }}%; --status-target: {{ $statusEnd }}%"></div>
-                        <div class="absolute inset-10 flex items-center justify-center rounded-full bg-card text-center shadow-sm sm:inset-12">
+                        <div class="absolute inset-1/4 flex items-center justify-center rounded-full bg-card text-center shadow-sm">
                             <div><span class="block text-2xl font-semibold tabular-nums">{{ $summary['total'] }}</span><span class="text-xs text-muted-foreground">tarefas</span></div>
                         </div>
                     </div>
@@ -995,7 +995,7 @@
     <header x-show="panelView === 'reports'" x-cloak
         class="z-20 grid min-h-[65px] shrink-0 grid-cols-1 items-center gap-3 border-b border-border bg-background px-3 py-3 sm:px-6 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:py-4">
         <div class="flex min-w-0 w-full items-center gap-2 md:w-auto">
-            <button x-on:click="sidebarOpen = true" aria-label="Abrir menu lateral" class="flex h-8 w-8 items-center justify-center rounded-md border border-input bg-background text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground"><i class="ph ph-list text-lg" aria-hidden="true"></i></button>
+            <button x-on:click="sidebarOpen = true" aria-label="Abrir menu lateral" class="flex h-10 w-10 shrink-0 items-center sm:h-8 sm:w-8 justify-center rounded-md border border-input bg-background text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground"><i class="ph ph-list text-lg" aria-hidden="true"></i></button>
             <x-documents-button />
             <span class="min-w-0 truncate font-semibold tracking-tight text-foreground">Relatórios <span class="font-normal text-muted-foreground">/ {{ $team->name }}</span></span>
         </div>
@@ -1004,7 +1004,7 @@
     </header>
 
     <main x-show="panelView === 'reports'" x-cloak x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0" class="flex-1 overflow-y-auto bg-muted/40 p-3 sm:p-6 custom-scrollbar">
-        <div class="mx-auto max-w-6xl">
+        <div class="mx-auto max-w-6xl [overflow-wrap:anywhere]">
             <div class="mb-5"><p class="text-xs font-medium uppercase tracking-wider text-muted-foreground">Central de relatórios</p><h2 class="mt-1 text-2xl font-semibold tracking-tight">Escolha uma apresentação</h2><p class="mt-1 text-sm text-muted-foreground">Configure os dados antes de abrir a versão pronta para impressão ou PDF.</p></div>
 
             <button type="button" x-on:click="reportConfigOpen = true" class="card-enter group flex w-full max-w-md items-start gap-3 rounded-shadcn border border-border bg-card p-4 text-left shadow-sm transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-4 sm:p-5">
@@ -1021,7 +1021,7 @@
             x-transition:leave="dialog-leave" x-transition:leave-end="dialog-offset"
             x-on:click.outside="reportConfigOpen = false" class="max-h-[calc(100dvh-1rem)] w-full max-w-xl overflow-y-auto rounded-shadcn border border-border bg-background shadow-lg custom-scrollbar">
             <div class="flex items-center justify-between border-b border-border px-4 py-3 sm:px-5 sm:py-4"><div class="min-w-0"><h3 id="report-config-title" class="text-base font-semibold">Relatório geral</h3><p class="mt-1 truncate text-xs text-muted-foreground">Defina os parâmetros da apresentação.</p></div><button type="button" x-on:click="reportConfigOpen = false" aria-label="Fechar configuração do relatório" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"><i class="ph ph-x text-lg" aria-hidden="true"></i></button></div>
-            <div class="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
+            <div class="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 sm:p-5">
                 <div class="sm:col-span-2"><label for="report-user-filter" class="mb-1.5 block text-xs font-medium">Responsável</label><x-assignee-select id="report-user-filter" picker="report" :members="$users" :selected="$reportAssigneeId" :options="$assigneePicker === 'report' ? $assigneeOptions : null" /></div>
                 <div>
                     <label for="report-start-date" class="mb-1.5 block text-xs font-medium">Data inicial</label>
@@ -1035,12 +1035,12 @@
                     <label class="mb-1.5 block text-xs font-medium">Estilo do gráfico</label>
                     <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Estilo do gráfico do relatório">
                         @foreach ([['lines', 'chart-bar-horizontal', 'Linhas'], ['columns', 'chart-bar', 'Colunas'], ['pie', 'chart-pie-slice', 'Pizza']] as [$chartValue, $chartIcon, $chartLabel])
-                            <button type="button" wire:click="$set('reportChartStyle', '{{ $chartValue }}')" role="radio" aria-checked="{{ $reportChartStyle === $chartValue ? 'true' : 'false' }}" class="flex h-12 flex-col items-center justify-center gap-0.5 rounded-md border px-1 text-xs font-medium transition-colors sm:h-10 sm:flex-row sm:gap-2 sm:px-3 {{ $reportChartStyle === $chartValue ? 'border-primary bg-primary text-primary-foreground shadow-sm' : 'border-input bg-muted/50 text-muted-foreground hover:bg-accent hover:text-accent-foreground' }}"><i class="ph-duotone ph-{{ $chartIcon }} text-base" aria-hidden="true"></i>{{ $chartLabel }}</button>
+                            <button type="button" wire:click="$set('reportChartStyle', '{{ $chartValue }}')" role="radio" aria-checked="{{ $reportChartStyle === $chartValue ? 'true' : 'false' }}" class="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-md border px-1 text-xs font-medium transition-colors [overflow-wrap:anywhere] sm:min-h-10 sm:flex-row sm:gap-2 sm:px-3 {{ $reportChartStyle === $chartValue ? 'border-primary bg-primary text-primary-foreground shadow-sm' : 'border-input bg-muted/50 text-muted-foreground hover:bg-accent hover:text-accent-foreground' }}"><i class="ph-duotone ph-{{ $chartIcon }} text-base" aria-hidden="true"></i>{{ $chartLabel }}</button>
                         @endforeach
                     </div>
                 </div>
             </div>
-            <div class="flex flex-col items-stretch gap-3 border-t border-border bg-muted/30 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5"><span class="text-xs text-muted-foreground">As cores serão preservadas na impressão.</span><a target="_blank" rel="noopener" href="{{ route('teams.reports.general', ['team' => $team, 'assignee_id' => $reportAssigneeId ?: null, 'start_date' => $reportStartDate ?: null, 'end_date' => $reportEndDate ?: null, 'chart_style' => $reportChartStyle]) }}" class="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90"><i class="ph ph-printer" aria-hidden="true"></i>Imprimir PDF</a></div>
+            <div class="flex flex-col items-stretch gap-3 border-t border-border bg-muted/30 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5"><span class="text-xs text-muted-foreground">As cores serão preservadas na impressão.</span><a target="_blank" rel="noopener" href="{{ route('teams.reports.general', ['team' => $team, 'assignee_id' => $reportAssigneeId ?: null, 'start_date' => $reportStartDate ?: null, 'end_date' => $reportEndDate ?: null, 'chart_style' => $reportChartStyle]) }}" class="inline-flex min-h-9 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90"><i class="ph ph-printer" aria-hidden="true"></i>Imprimir PDF</a></div>
         </div>
     </div>
 
@@ -1048,7 +1048,7 @@
 
     @if ($activePanel === 'tasks')
     <header x-show="panelView === 'tasks'"
-        class="z-20 grid min-h-[65px] shrink-0 grid-cols-1 items-center gap-2 border-b border-border bg-background px-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-3 sm:px-6 sm:py-4 2xl:grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)]">
+        class="task-toolbar z-20 grid min-h-[65px] shrink-0 grid-cols-1 items-center gap-2 border-b border-border bg-background px-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-3 sm:px-6 sm:py-4 2xl:grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)]">
         <div class="flex min-w-0 items-center gap-2 w-full sm:w-auto">
             <button x-on:click="sidebarOpen = true" aria-label="Abrir menu lateral" class="group flex h-10 w-10 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-md border border-input bg-background text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 <i class="ph ph-list text-lg"></i>
@@ -1061,40 +1061,40 @@
             </div>
         </div>
 
-        <div class="card-enter order-3 col-span-full grid w-full grid-cols-3 items-center justify-self-center rounded-md border border-border bg-muted p-0.5 sm:flex sm:h-8 sm:w-max sm:max-w-full sm:overflow-x-auto 2xl:order-none 2xl:col-auto">
+        <div class="task-quick-filters card-enter order-3 col-span-full grid w-full grid-cols-3 items-center justify-self-center rounded-md border border-border bg-muted p-0.5 sm:flex sm:min-h-8 sm:w-max sm:max-w-full sm:flex-wrap sm:justify-center 2xl:order-none 2xl:col-auto">
             <button type="button" wire:click="applyQuickFilter('total')" aria-pressed="{{ $quickFilter === 'total' ? 'true' : 'false' }}"
-                class="flex min-h-10 items-center justify-center gap-1 whitespace-nowrap rounded-sm px-1 transition-colors sm:min-h-0 sm:h-full sm:px-2.5 {{ $quickFilter === 'total' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:bg-background/60 hover:text-foreground' }}">
+                class="flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-sm px-1 transition-colors [overflow-wrap:anywhere] sm:min-h-7 sm:px-2.5 {{ $quickFilter === 'total' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:bg-background/60 hover:text-foreground' }}">
                 <i class="ph ph-files text-sm"></i>
                 <span class="text-xs font-medium">Total <span class="font-bold">{{ $summary['total'] }}</span></span>
             </button>
             <button type="button" wire:click="applyQuickFilter('pending')" aria-pressed="{{ $quickFilter === 'pending' ? 'true' : 'false' }}"
-                class="flex min-h-10 items-center justify-center gap-1 whitespace-nowrap rounded-sm px-1 transition-colors sm:min-h-0 sm:h-full sm:px-2.5 {{ $quickFilter === 'pending' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:bg-background/60 hover:text-foreground' }}">
+                class="flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-sm px-1 transition-colors [overflow-wrap:anywhere] sm:min-h-7 sm:px-2.5 {{ $quickFilter === 'pending' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:bg-background/60 hover:text-foreground' }}">
                 <div class="h-1.5 w-1.5 rounded-full bg-amber-500"></div>
                 <span class="text-xs font-medium">Pendentes <span class="font-bold">{{ $pendingTasks }}</span></span>
             </button>
             <button type="button" wire:click="applyQuickFilter('urgent')" aria-pressed="{{ $quickFilter === 'urgent' ? 'true' : 'false' }}"
-                class="flex min-h-10 items-center justify-center gap-1 whitespace-nowrap rounded-sm px-1 transition-colors sm:min-h-0 sm:h-full sm:px-2.5 {{ $quickFilter === 'urgent' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:bg-background/60 hover:text-foreground' }}">
+                class="flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-sm px-1 transition-colors [overflow-wrap:anywhere] sm:min-h-7 sm:px-2.5 {{ $quickFilter === 'urgent' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:bg-background/60 hover:text-foreground' }}">
                 <div class="h-1.5 w-1.5 rounded-full bg-destructive"></div>
                 <span class="text-xs font-medium">Urgentes <span class="font-bold">{{ $summary['urgent'] }}</span></span>
             </button>
             <button type="button" wire:click="applyQuickFilter('overdue')" aria-pressed="{{ $quickFilter === 'overdue' ? 'true' : 'false' }}"
-                class="flex min-h-10 items-center justify-center gap-1 whitespace-nowrap rounded-sm px-1 transition-colors sm:min-h-0 sm:h-full sm:px-2.5 {{ $quickFilter === 'overdue' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:bg-background/60 hover:text-foreground' }}">
+                class="flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-sm px-1 transition-colors [overflow-wrap:anywhere] sm:min-h-7 sm:px-2.5 {{ $quickFilter === 'overdue' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:bg-background/60 hover:text-foreground' }}">
                 <div class="h-1.5 w-1.5 rounded-full bg-amber-500"></div>
                 <span class="text-xs font-medium">Vencidas <span class="font-bold">{{ $summary['overdue'] }}</span></span>
             </button>
             <button type="button" wire:click="applyQuickFilter('in_progress')" aria-pressed="{{ $quickFilter === 'in_progress' ? 'true' : 'false' }}"
-                class="flex min-h-10 items-center justify-center gap-1 whitespace-nowrap rounded-sm px-1 transition-colors sm:min-h-0 sm:h-full sm:px-2.5 {{ $quickFilter === 'in_progress' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:bg-background/60 hover:text-foreground' }}">
+                class="flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-sm px-1 transition-colors [overflow-wrap:anywhere] sm:min-h-7 sm:px-2.5 {{ $quickFilter === 'in_progress' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:bg-background/60 hover:text-foreground' }}">
                 <div class="h-1.5 w-1.5 rounded-full bg-blue-500"></div>
                 <span class="text-xs font-medium">Em And. <span class="font-bold">{{ $summary['in_progress'] }}</span></span>
             </button>
             <button type="button" wire:click="applyQuickFilter('completed')" aria-pressed="{{ $quickFilter === 'completed' ? 'true' : 'false' }}"
-                class="flex min-h-10 items-center justify-center gap-1 whitespace-nowrap rounded-sm px-1 transition-colors sm:min-h-0 sm:h-full sm:px-2.5 {{ $quickFilter === 'completed' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:bg-background/60 hover:text-foreground' }}">
+                class="flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-sm px-1 transition-colors [overflow-wrap:anywhere] sm:min-h-7 sm:px-2.5 {{ $quickFilter === 'completed' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:bg-background/60 hover:text-foreground' }}">
                 <div class="h-1.5 w-1.5 rounded-full bg-emerald-500"></div>
                 <span class="text-xs font-medium">Concluídas <span class="font-bold">{{ $summary['completed'] }}</span></span>
             </button>
         </div>
 
-        <div class="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:justify-self-end xl:justify-self-end">
+        <div class="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:justify-self-end xl:justify-self-end">
             <div class="hidden h-8 items-center rounded-md border border-input bg-background p-0.5 md:flex" role="group" aria-label="Modo de visualização">
                 <button type="button"
                     x-on:click="viewMode = 'grid'; localStorage.setItem('taskViewMode', 'grid')"
@@ -1122,7 +1122,7 @@
                     x-transition.opacity.scale.98.origin.top.duration.180ms
                     x-on:click.away="filterOpen = false"
                     x-cloak
-                    class="task-filter-panel fixed inset-x-3 top-auto z-30 mt-2 rounded-shadcn border border-border bg-popover p-4 text-popover-foreground shadow-md sm:absolute sm:inset-x-auto sm:right-0 sm:top-10 sm:mt-0 sm:w-72">
+                    class="task-filter-panel fixed inset-x-3 top-auto z-30 mt-2 max-h-[calc(100dvh-8rem)] overflow-y-auto rounded-shadcn border border-border bg-popover p-4 text-popover-foreground shadow-md sm:absolute sm:left-0 sm:right-auto sm:top-10 sm:mt-0 sm:max-h-[calc(100dvh-5rem)] sm:w-72 sm:max-w-[calc(100vw-3rem)]">
                     <div class="flex items-center justify-between mb-4">
                         <div>
                             <p class="text-sm font-semibold">Filtros</p>
@@ -1158,10 +1158,10 @@
                     </div>
                 </div>
             </div>
-            <div class="relative h-10 min-w-0 flex-1 sm:h-8 sm:w-56">
+            <div class="task-search relative h-10 min-w-0 flex-1 basis-28 sm:h-8 sm:w-56 sm:basis-auto">
                 <i class="ph ph-magnifying-glass pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground"></i>
                 <input wire:model.live.debounce.300ms="search" type="text" aria-label="Buscar tarefas" placeholder="Buscar..."
-                    class="h-full w-full rounded-md border border-input bg-muted/50 pl-8 pr-10 text-sm shadow-sm outline-none placeholder:text-muted-foreground">
+                    class="h-full w-full min-w-0 rounded-md border border-input bg-muted/50 pl-8 pr-10 text-sm shadow-sm outline-none placeholder:text-muted-foreground">
                 @if ($search !== '')
                     <button type="button" wire:click="$set('search', '')" aria-label="Limpar busca" class="absolute inset-y-0 right-0 grid w-9 place-items-center rounded-md text-muted-foreground hover:text-foreground">
                         <i class="ph ph-x" aria-hidden="true"></i>
@@ -1476,7 +1476,7 @@
         x-on:cancel.prevent="closeTaskModal()" x-on:keydown.escape.stop
         x-on:click.self="closeTaskModal()"
         class="fixed inset-0 m-auto h-[calc(100dvh-1rem)] max-h-[726px] w-[calc(100vw-1rem)] max-w-6xl overflow-hidden rounded-shadcn border border-border bg-background p-0 text-foreground shadow-md backdrop:bg-black/80 sm:h-[calc(100dvh-2rem)]">
-        <div class="flex h-full w-full flex-col overflow-hidden">
+        <div class="flex h-full w-full flex-col overflow-y-auto">
             @if ($isPublicVisitor)
                 <div class="flex items-center justify-between gap-4 border-b border-border px-4 py-3 sm:px-6">
                     <h2 id="task-editor-title" tabindex="-1" autofocus class="text-sm font-semibold">Detalhes da tarefa</h2>
@@ -1484,7 +1484,7 @@
                         <i class="ph ph-x text-xl" aria-hidden="true"></i>
                     </button>
                 </div>
-                <div class="space-y-3 overflow-y-auto p-4 text-sm sm:p-6">
+                <div class="space-y-3 overflow-y-auto p-4 text-sm [overflow-wrap:anywhere] sm:p-6">
                     <h3 class="text-base font-semibold">{{ $form->title }}</h3>
                     <p>{{ \App\Domain\Tasks\TaskStatus::tryFrom($form->currentStatus)?->label() }}</p>
                     @if ($form->location !== '')
@@ -1510,54 +1510,56 @@
                 </div>
             @else
 
-            <div class="flex shrink-0 flex-col items-stretch gap-2 border-b border-border px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
-                <div class="flex min-w-0 items-center gap-2">
-                    <h2 id="task-editor-title" class="truncate text-base font-semibold tracking-tight text-foreground sm:text-lg">
-                        {{ $form->taskId ? 'Editar Tarefa - '.$form->taskId : 'Nova Tarefa' }}
-                    </h2>
-                </div>
+            <div class="task-editor-header relative flex shrink-0 items-center gap-1 border-b border-border px-2 py-3 sm:gap-2 sm:px-6 sm:py-4">
+                <h2 id="task-editor-title" class="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight text-foreground sm:text-lg"
+                    title="{{ $form->taskId ? 'Editar Tarefa - '.$form->taskId : 'Nova Tarefa' }}">
+                    <span class="task-title-full">{{ $form->taskId ? 'Editar Tarefa - '.$form->taskId : 'Nova Tarefa' }}</span>
+                    <span class="task-title-compact">{{ $form->taskId ? '#'.$form->taskId : 'Nova' }}</span>
+                </h2>
                 <div class="flex min-w-0 items-center justify-end gap-1 sm:gap-2">
-                    <div class="min-w-0 flex-1 sm:max-w-52">
+                    <div class="task-editor-assignee w-9 shrink-0 min-[480px]:w-36 md:w-44 lg:w-52">
                         <x-assignee-select id="editor-assignees" picker="editor" :members="$users" :selected="$form->assigneeIds"
                             :options="$assigneePicker === 'editor' ? $assigneeOptions : null" />
                     </div>
-                    <button type="button" x-on:click="modalView = 'attachments'; if ($wire.historyOpen) $wire.closeHistory()" aria-label="{{ $form->taskId ? 'Exibir arquivos da tarefa' : 'Salve a tarefa para anexar arquivos' }}"
-                        :class="modalView === 'attachments' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'"
-                        class="flex h-10 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-md transition-colors"
-                        title="{{ $form->taskId ? 'Arquivos da tarefa' : 'Salve a tarefa para anexar arquivos' }}">
-                        <i class="ph ph-files text-xl"></i>
-                    </button>
-                    <button type="button" x-on:click="modalView = 'details'; if ($wire.historyOpen) $wire.closeHistory()" aria-label="Exibir detalhes da tarefa"
-                        :class="modalView === 'details' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'"
-                        class="flex h-10 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-md transition-colors"
-                        title="Detalhes da Tarefa">
-                        <i class="ph ph-info text-2xl"></i>
-                    </button>
-                    <button type="button" x-on:click="modalView = 'history'; $wire.openHistory()" aria-label="{{ $form->taskId ? 'Exibir histórico da tarefa' : 'Salve a tarefa para consultar o histórico' }}"
-                        class="flex h-10 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-md transition-colors"
-                        :class="modalView === 'history' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'"
-                        title="{{ $form->taskId ? 'Histórico de alterações' : 'Salve a tarefa para consultar o histórico' }}">
-                        <i class="ph ph-clock-counter-clockwise text-2xl"></i>
-                    </button>
-                    @if (auth()->user()->isAdmin() && $form->taskId)
-                        <button type="button" aria-haspopup="dialog"
-                            x-on:click="$dispatch('confirm-action', {
-                                title: 'Excluir tarefa?',
-                                message: @js('A tarefa “'.$form->title.'” será movida para a lixeira.'),
-                                label: 'Excluir tarefa',
-                                action: () => $wire.delete({{ $form->taskId }})
-                            })"
-                            wire:loading.attr="disabled" wire:target="delete"
-                            aria-label="Excluir tarefa" title="Excluir tarefa"
-                            class="flex h-10 sm:h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
-                            <i class="ph ph-trash text-lg" aria-hidden="true"></i>
-                            <span class="hidden sm:inline">Excluir tarefa</span>
+                    <div class="task-editor-actions flex items-center justify-end gap-1 sm:gap-2">
+                        <button type="button" x-on:click="modalView = 'attachments'; if ($wire.historyOpen) $wire.closeHistory()" aria-label="{{ $form->taskId ? 'Exibir arquivos da tarefa' : 'Salve a tarefa para anexar arquivos' }}"
+                            :class="modalView === 'attachments' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'"
+                            class="flex h-9 w-8 shrink-0 items-center justify-center rounded-md transition-colors sm:h-8"
+                            title="{{ $form->taskId ? 'Arquivos da tarefa' : 'Salve a tarefa para anexar arquivos' }}">
+                            <i class="ph ph-files text-xl"></i>
                         </button>
-                    @endif
-                    <div class="mx-1 h-4 w-px bg-border"></div>
-                    <button type="button" x-on:click="closeTaskModal()" aria-label="Fechar tarefa" class="flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground">
-                        <i class="ph ph-x text-2xl"></i>
-                    </button>
+                        <button type="button" x-on:click="modalView = 'details'; if ($wire.historyOpen) $wire.closeHistory()" aria-label="Exibir detalhes da tarefa"
+                            :class="modalView === 'details' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'"
+                            class="flex h-9 w-8 shrink-0 items-center justify-center rounded-md transition-colors sm:h-8"
+                            title="Detalhes da Tarefa">
+                            <i class="ph ph-info text-2xl"></i>
+                        </button>
+                        <button type="button" x-on:click="modalView = 'history'; $wire.openHistory()" aria-label="{{ $form->taskId ? 'Exibir histórico da tarefa' : 'Salve a tarefa para consultar o histórico' }}"
+                            class="flex h-9 w-8 shrink-0 items-center justify-center rounded-md transition-colors sm:h-8"
+                            :class="modalView === 'history' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'"
+                            title="{{ $form->taskId ? 'Histórico de alterações' : 'Salve a tarefa para consultar o histórico' }}">
+                            <i class="ph ph-clock-counter-clockwise text-2xl"></i>
+                        </button>
+                        @if (auth()->user()->isAdmin() && $form->taskId)
+                            <button type="button" aria-haspopup="dialog"
+                                x-on:click="$dispatch('confirm-action', {
+                                    title: 'Excluir tarefa?',
+                                    message: @js('A tarefa “'.$form->title.'” será movida para a lixeira.'),
+                                    label: 'Excluir tarefa',
+                                    action: () => $wire.delete({{ $form->taskId }})
+                                })"
+                                wire:loading.attr="disabled" wire:target="delete"
+                                aria-label="Excluir tarefa" title="Excluir tarefa"
+                                class="flex h-9 sm:h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
+                                <i class="ph ph-trash text-lg" aria-hidden="true"></i>
+                                <span class="hidden sm:inline">Excluir tarefa</span>
+                            </button>
+                        @endif
+                        <div class="mx-1 hidden h-4 w-px bg-border sm:block"></div>
+                        <button type="button" x-on:click="closeTaskModal()" aria-label="Fechar tarefa" class="flex h-9 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground sm:h-8">
+                            <i class="ph ph-x text-2xl"></i>
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -1587,7 +1589,7 @@
                         $wire.form.newChecklistItem = checklist.draft;
                     }
                 "
-                class="flex min-h-0 flex-1 flex-col overflow-hidden">
+                class="flex min-h-[min(100%,clamp(12rem,60dvh,20rem))] flex-1 flex-col overflow-hidden">
                 <div x-show="modalView === 'details'" x-transition:enter.opacity.duration.180ms class="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[minmax(0,1fr)_auto]">
                 <div class="min-h-0 flex-1 overflow-y-auto custom-scrollbar lg:contents">
                 <div class="min-h-0 space-y-4 p-4 sm:p-5 lg:col-start-1 lg:row-start-1 lg:overflow-y-auto lg:p-6 custom-scrollbar">
@@ -1617,7 +1619,7 @@
                         @error('form.location') <span class="mt-1 block text-xs text-red-500">{{ $message }}</span> @enderror
                     </div>
 
-                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3">
                         <div>
                             <label for="task-category" class="mb-1.5 block text-xs font-medium text-foreground">Categoria</label>
                             <div class="relative" x-data="{ open: false }" x-on:click.outside="open = false"
@@ -1664,19 +1666,19 @@
 
                     <label class="relative block cursor-pointer group touch-manipulation select-none">
                         <input wire:model="form.isUrgent" type="checkbox" class="peer sr-only">
-                        <div class="flex items-center justify-between rounded-md border border-border bg-card p-4 transition-colors peer-focus-visible:bg-foreground/10"
+                        <div class="flex items-center justify-between gap-2 rounded-md border border-border bg-card p-3 transition-colors peer-focus-visible:bg-foreground/10 sm:p-4"
                              :class="$wire.form.isUrgent ? 'border-destructive/40 bg-destructive/5' : ''">
-                            <div class="flex items-center gap-3">
-                                <div class="flex h-9 w-9 items-center justify-center rounded-md border border-border bg-secondary text-secondary-foreground transition-colors"
+                            <div class="flex min-w-0 items-center gap-2">
+                                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-secondary text-secondary-foreground transition-colors"
                                      :class="$wire.form.isUrgent ? 'border-destructive/30 bg-destructive/10 text-destructive' : ''">
                                     <i class="ph ph-warning text-lg"></i>
                                 </div>
-                                <div class="flex flex-col">
-                                    <span class="mb-1 text-sm font-medium leading-none text-foreground">Prioridade urgente</span>
+                                <div class="flex min-w-0 flex-col [overflow-wrap:anywhere]">
+                                    <span class="mb-1 text-sm font-medium leading-tight text-foreground">Prioridade urgente</span>
                                     <span class="text-xs text-muted-foreground">Destaca esta tarefa no painel.</span>
                                 </div>
                             </div>
-                            <div class="flex h-5 w-5 items-center justify-center rounded-checkbox border transition-colors"
+                            <div class="flex h-5 w-5 shrink-0 items-center justify-center rounded-checkbox border transition-colors"
                                  :class="$wire.form.isUrgent ? 'border-red-600 bg-red-600 text-white shadow-sm' : 'border-zinc-950 bg-zinc-950 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'">
                                 <i class="ph ph-check text-[10px] font-bold" x-show="$wire.form.isUrgent"></i>
                             </div>
@@ -1699,12 +1701,12 @@
                             @endif
                         </label>
 
-                        <div class="grid grid-cols-1 gap-2 sm:grid-cols-3" role="group" aria-label="Status da tarefa">
+                        <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2" role="group" aria-label="Status da tarefa">
                             <button type="button"
                                 wire:click="selectStatus('{{ \App\Domain\Tasks\TaskStatus::Pending->value }}')"
                                 x-bind:disabled="mode === 'create'"
                                 aria-pressed="{{ $form->currentStatus === \App\Domain\Tasks\TaskStatus::Pending->value ? 'true' : 'false' }}"
-                                class="flex h-10 items-center gap-2 rounded-md border px-3 text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-55 {{ $form->currentStatus === \App\Domain\Tasks\TaskStatus::Pending->value ? 'border-amber-500/50 bg-amber-500/10 text-amber-800 dark:text-amber-300' : 'border-border bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground' }}">
+                                class="flex min-h-10 items-center gap-2 rounded-md border px-3 text-left text-xs font-medium transition-colors [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-55 {{ $form->currentStatus === \App\Domain\Tasks\TaskStatus::Pending->value ? 'border-amber-500/50 bg-amber-500/10 text-amber-800 dark:text-amber-300' : 'border-border bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground' }}">
                                 <span class="h-2 w-1 shrink-0 rounded-sm bg-amber-500"></span>
                                 <span class="min-w-0 flex-1">Pendente</span>
                                 @if ($form->currentStatus === \App\Domain\Tasks\TaskStatus::Pending->value)<i class="ph-bold ph-check text-sm" aria-hidden="true"></i>@endif
@@ -1714,7 +1716,7 @@
                                 wire:click="selectStatus('{{ \App\Domain\Tasks\TaskStatus::InProgress->value }}')"
                                 x-bind:disabled="mode === 'create'"
                                 aria-pressed="{{ $form->currentStatus === \App\Domain\Tasks\TaskStatus::InProgress->value ? 'true' : 'false' }}"
-                                class="flex h-10 items-center gap-2 rounded-md border px-3 text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-55 {{ $form->currentStatus === \App\Domain\Tasks\TaskStatus::InProgress->value ? 'border-blue-500/45 bg-blue-500/10 text-blue-700 dark:text-blue-300' : 'border-border bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground' }}">
+                                class="flex min-h-10 items-center gap-2 rounded-md border px-3 text-left text-xs font-medium transition-colors [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-55 {{ $form->currentStatus === \App\Domain\Tasks\TaskStatus::InProgress->value ? 'border-blue-500/45 bg-blue-500/10 text-blue-700 dark:text-blue-300' : 'border-border bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground' }}">
                                 <span class="h-2 w-1 shrink-0 rounded-sm bg-blue-500"></span>
                                 <span class="min-w-0 flex-1">Em andamento</span>
                                 @if ($form->currentStatus === \App\Domain\Tasks\TaskStatus::InProgress->value)<i class="ph-bold ph-check text-sm" aria-hidden="true"></i>@endif
@@ -1724,7 +1726,7 @@
                                 wire:click="selectStatus('{{ \App\Domain\Tasks\TaskStatus::Completed->value }}')"
                                 x-bind:disabled="mode === 'create'"
                                 aria-pressed="{{ $form->currentStatus === \App\Domain\Tasks\TaskStatus::Completed->value ? 'true' : 'false' }}"
-                                class="flex h-10 items-center gap-2 rounded-md border px-3 text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-55 {{ $form->currentStatus === \App\Domain\Tasks\TaskStatus::Completed->value ? 'border-emerald-500/45 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'border-border bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground' }}">
+                                class="flex min-h-10 items-center gap-2 rounded-md border px-3 text-left text-xs font-medium transition-colors [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-55 {{ $form->currentStatus === \App\Domain\Tasks\TaskStatus::Completed->value ? 'border-emerald-500/45 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'border-border bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground' }}">
                                 <span class="h-2 w-1 shrink-0 rounded-sm bg-emerald-500"></span>
                                 <span class="min-w-0 flex-1">Concluído</span>
                                 @if ($form->currentStatus === \App\Domain\Tasks\TaskStatus::Completed->value)<i class="ph-bold ph-check text-sm" aria-hidden="true"></i>@endif
@@ -1734,7 +1736,7 @@
                 </div>
 
                 <aside wire:ignore wire:loading.attr="inert" wire:target="form.categoryId,createNewCategory" class="flex min-h-[22rem] flex-col border-t border-border bg-muted/40 p-4 sm:p-5 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:min-h-0 lg:overflow-hidden lg:border-l lg:border-t-0 lg:p-6" aria-label="Checklist da tarefa">
-                    <div class="flex items-center justify-between gap-3 mb-2 shrink-0">
+                    <div class="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2 [overflow-wrap:anywhere]">
                         <div>
                             <label class="block text-sm font-semibold tracking-tight text-foreground">Checklist</label>
                             <p class="mt-0.5 text-xs text-muted-foreground">{{ $form->taskId ? 'Alterações salvas automaticamente' : 'As etapas serão salvas ao criar a tarefa.' }}</p>
@@ -1797,7 +1799,7 @@
                 </aside>
                 </div>
 
-                <div class="shrink-0 border-t border-border bg-background px-4 py-3 sm:px-5 sm:py-4 lg:col-start-1 lg:row-start-2 lg:px-6">
+                <div class="task-editor-footer shrink-0 border-t border-border bg-background px-4 py-3 sm:px-5 sm:py-4 lg:col-start-1 lg:row-start-2 lg:px-6">
                     <p class="mb-2 text-xs text-muted-foreground">
                         @if ($form->taskId)
                             Cancelar descarta os campos em edição. Status e checklist são mantidos.
@@ -1806,13 +1808,13 @@
                             Arquivos e histórico ficam disponíveis após criar a tarefa.
                         @endif
                     </p>
-                    <div class="flex gap-3">
+                    <div class="flex flex-wrap gap-3">
                         <button type="button" x-on:click="closeTaskModal()"
-                            class="min-h-10 flex-1 rounded-md border border-input bg-background px-3 py-1.5 text-sm font-medium shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground sm:px-4">
+                            class="min-h-10 grow rounded-md border border-input bg-background px-3 py-1.5 text-sm font-medium shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground sm:px-4">
                             Cancelar
                         </button>
                         <button type="submit" :disabled="Boolean(checklist.settled)"
-                            class="min-h-10 flex-1 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90 disabled:opacity-50 sm:px-4">
+                            class="min-h-10 grow rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90 disabled:opacity-50 sm:px-4">
                             <span x-text="mode === 'create' ? 'Criar Tarefa' : 'Salvar Alterações'"></span>
                         </button>
                     </div>
@@ -1893,22 +1895,22 @@
                     <ul class="space-y-3 flex-1 overflow-y-auto custom-scrollbar mb-4 min-h-0 pr-2">
                         @forelse ($history as $item)
                             <li wire:key="history-item-{{ $item['id'] }}" x-data="{ expanded: false }"
-                                class="flex flex-col gap-2 rounded-md border border-border bg-card p-4 text-card-foreground shadow-sm">
+                                class="flex flex-col gap-2 rounded-md border border-border bg-card p-4 text-card-foreground shadow-sm [overflow-wrap:anywhere]">
                                 
                                 <div class="flex items-start justify-between gap-3">
-                                    <div class="flex-1">
+                                    <div class="min-w-0 flex-1">
                                         <p class="break-words text-sm font-medium leading-relaxed text-foreground">
                                             {!! nl2br(e($item['description'])) !!}
                                         </p>
                                     </div>
                                     @if(!empty($item['metadata']))
-                                        <button type="button" @click="expanded = !expanded" aria-label="Exibir detalhes do histórico" class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground">
+                                        <button type="button" @click="expanded = !expanded" aria-label="Exibir detalhes do histórico" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground">
                                             <i class="ph text-sm transition-transform" :class="expanded ? 'ph-caret-up' : 'ph-caret-down'"></i>
                                         </button>
                                     @endif
                                 </div>
 
-                                <div class="mt-1 flex items-center gap-3 border-t border-border pt-3">
+                                <div class="mt-1 flex flex-wrap items-center gap-3 border-t border-border pt-3">
                                     <span class="flex items-center gap-1.5 text-[10px] font-medium text-muted-foreground">
                                         <div class="flex h-4 w-4 items-center justify-center rounded-full bg-secondary">
                                             <i class="ph ph-user text-[10px]"></i>

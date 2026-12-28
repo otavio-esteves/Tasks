@@ -30,7 +30,7 @@
     <button type="button" x-ref="trigger" x-on:mousedown.prevent x-on:click="openCalendar()"
         aria-label="Abrir calendário da {{ $label }}" aria-haspopup="dialog" aria-controls="{{ $id }}-calendar"
         :aria-expanded="calendarOpen"
-        class="absolute right-1 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        class="absolute right-1 top-1/2 flex {{ $compact ? 'h-6 w-6' : 'h-8 w-8' }} -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <i class="ph {{ $compact ? 'ph-calendar-blank' : 'ph-caret-down' }} text-xs" aria-hidden="true"></i>
     </button>
 
@@ -46,7 +46,7 @@
                     class="flex h-8 w-8 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <i class="ph ph-caret-left text-sm" aria-hidden="true"></i>
                 </button>
-                <h2 id="{{ $id }}-month" aria-live="polite" class="text-sm font-semibold first-letter:uppercase" x-text="monthTitle"></h2>
+                <h2 id="{{ $id }}-month" aria-live="polite" class="min-w-0 text-center text-sm font-semibold [overflow-wrap:anywhere] first-letter:uppercase" x-text="monthTitle"></h2>
                 <button type="button" x-on:click="moveMonth(1)" aria-label="Próximo mês"
                     class="flex h-8 w-8 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <i class="ph ph-caret-right text-sm" aria-hidden="true"></i>
@@ -90,10 +90,10 @@
                 </tbody>
             </table>
 
-            <div class="mt-1.5 flex items-center justify-between gap-1 border-t border-border pt-1.5">
+            <div class="mt-1.5 flex flex-wrap items-center justify-between gap-1 border-t border-border pt-1.5">
                 <button type="button" x-on:click="selectDate(todayIso)"
                     class="min-h-8 rounded px-2 text-xs font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Hoje</button>
-                <div class="flex items-center gap-1">
+                <div class="flex flex-wrap items-center gap-1">
                     <button type="button" x-on:click="selectDate('')" :disabled="value === ''"
                         class="min-h-8 rounded px-2 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">Limpar</button>
                     <button type="button" x-on:click="closeCalendar()"

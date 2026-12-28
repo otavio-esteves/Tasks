@@ -11,19 +11,19 @@
     };
 @endphp
 
-<div class="relative min-w-0" x-data="{ open: false }"
+<div class="min-w-0 {{ $multiple ? 'sm:relative' : 'relative' }}" x-data="{ open: false }"
     x-on:click.outside="if (open) { open = false; $wire.closeAssigneePicker() }"
     x-on:keydown.escape="if (open) { $event.preventDefault(); $event.stopPropagation(); open = false; $wire.closeAssigneePicker(); $refs.trigger.focus() }">
     <button id="{{ $id }}" type="button" data-field x-ref="trigger" :aria-expanded="open"
-        @if ($multiple) aria-label="Selecionar responsáveis" @endif
+        @if ($multiple) aria-label="Selecionar responsáveis" title="{{ $current->pluck('name')->join(', ') ?: $placeholder }}" @endif
         x-on:click="open = !open; open ? $wire.openAssigneePicker(@js($picker)) : $wire.closeAssigneePicker()"
-        class="flex h-10 w-full min-w-0 items-center gap-2 rounded-md border border-input bg-muted/50 px-3 text-left text-sm shadow-sm hover:bg-accent/50 sm:h-9">
+        class="flex h-10 w-full min-w-0 items-center gap-2 rounded-md border border-input bg-muted/50 text-left text-sm shadow-sm hover:bg-accent/50 sm:h-9 {{ $multiple ? 'justify-center px-1 min-[480px]:px-2' : 'px-3' }}">
         <i class="ph ph-user text-muted-foreground" aria-hidden="true"></i>
-        <span class="min-w-0 flex-1 truncate">{{ $current->first()?->name ?? $placeholder }}@if ($current->count() > 1) +{{ $current->count() - 1 }}@endif</span>
-        <i class="ph ph-caret-down text-xs text-muted-foreground" aria-hidden="true"></i>
+        <span class="min-w-0 flex-1 truncate {{ $multiple ? 'hidden min-[480px]:block' : '' }}">{{ $current->first()?->name ?? $placeholder }}@if ($current->count() > 1) +{{ $current->count() - 1 }}@endif</span>
+        <i class="ph ph-caret-down text-xs text-muted-foreground {{ $multiple ? 'hidden min-[480px]:inline-block' : '' }}" aria-hidden="true"></i>
     </button>
     <div x-show="open" x-cloak data-select-options
-        class="absolute z-50 mt-1 min-w-full rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-md {{ $multiple ? 'left-0 w-[min(17rem,calc(100vw-2.5rem))] sm:left-auto sm:right-0' : 'w-full' }}">
+        class="absolute z-50 mt-1 rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-md {{ $multiple ? 'inset-x-2 top-full sm:left-auto sm:right-0 sm:w-[min(17rem,calc(100vw-4rem))]' : 'w-full' }}">
         @if ($options)
             <input type="search" aria-label="Buscar responsável" placeholder="Buscar por nome"
                 wire:model.live.debounce.300ms="assigneeSearch" x-init="$nextTick(() => $el.focus())"
