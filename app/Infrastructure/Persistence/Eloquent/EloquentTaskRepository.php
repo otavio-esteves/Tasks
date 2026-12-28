@@ -207,6 +207,10 @@ class EloquentTaskRepository implements TaskRepository
     /** @return list<ChecklistItemData> */
     private function checklistWithChange(Task $task, ChecklistChangeData $change): array
     {
+        if ($change->targetId !== null) {
+            return $this->reorderChecklist($task, $change);
+        }
+
         if ($change->completed !== null && ! $task->checklistItems->contains('id', $change->itemId)) {
             throw new ChecklistItemRemoved;
         }
@@ -226,6 +230,33 @@ class EloquentTaskRepository implements TaskRepository
         }
 
         return $items;
+    }
+
+    /** @return list<ChecklistItemData> */
+    private function reorderChecklist(Task $task, ChecklistChangeData $change): array
+    {
+        $items = $task->checklistItems->values()->all();
+        $ids = array_column($items, 'id');
+        $from = array_search($change->itemId, $ids, true);
+        $target = array_search($change->targetId, $ids, true);
+        if ($from === false || $target === false) {
+            throw new ChecklistItemRemoved;
+        }
+
+        // Resolve the destination against the locked checklist, including concurrent additions.
+        $to = $target + (int) $change->afterTarget - (int) ($from < $target);
+        if ($from === $target || $from === $to) {
+            return array_map(ChecklistItemData::fromModel(...), $items);
+        }
+
+        $moved = array_splice($items, $from, 1);
+        array_splice($items, $to, 0, $moved);
+
+        return array_map(
+            fn (TaskChecklist $item, int $index) => new ChecklistItemData($item->label, $item->is_completed, $index, $item->id),
+            $items,
+            array_keys($items),
+        );
     }
 
     private function lockTask(Task $task): Task

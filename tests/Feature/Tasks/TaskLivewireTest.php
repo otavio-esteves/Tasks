@@ -315,6 +315,54 @@ class TaskLivewireTest extends TestCase
         $this->assertSame('2026-12-20', $task->refresh()->due_date->toDateString());
     }
 
+    public function test_reordering_preserves_duplicate_items_concurrent_changes_and_history(): void
+    {
+        $team = Team::factory()->create();
+        $user = User::factory()->forTeam($team)->create();
+        $task = Task::factory()->forTeam($team)->create();
+        [$first, $second] = $task->checklistItems()->createMany([
+            ['label' => 'Revisar', 'is_completed' => false, 'sort_order' => 0],
+            ['label' => 'Revisar', 'is_completed' => false, 'sort_order' => 2],
+        ]);
+        $panel = Livewire::actingAs($user)->test(TaskManager::class, ['team' => $team])->call('edit', $task->id);
+        $admin = Livewire::actingAs(User::factory()->admin()->create())->test(TaskManager::class, ['team' => $team])
+            ->call('edit', $task->id)->call('toggleChecklistItem', 0)
+            ->set('form.newChecklistItem', 'Nova etapa')->call('addChecklistItem');
+
+        $this->actingAs($user);
+        $panel->call('moveChecklistItem', 0, 1, $first->id, $second->id)->assertReturned(true)
+            ->assertSet('form.checklistItems.1.is_completed', true)
+            ->assertSet('form.checklistItems.2.label', 'Nova etapa');
+        $this->assertSame([$second->id, $first->id], $task->checklistItems()->pluck('id')->take(2)->all());
+        $history = $task->histories()->latest('id')->firstOrFail();
+        $this->assertSame('Ordem do checklist atualizada.', $history->description);
+        $this->assertSame($user->id, $history->user_id);
+        $this->assertTrue($history->metadata['checklist']['to'][1]['is_completed']);
+
+        $panel->call('moveChecklistItem', 0, 1, $first->id, $second->id)->assertReturned(true);
+        $this->assertSame(3, $task->histories()->count());
+        $admin->call('removeChecklistItem', 1, $second->id);
+        $panel->call('moveChecklistItem', 1, 0, $first->id, $second->id)
+            ->assertReturned(false)->assertHasErrors('checklist')->assertCount('form.checklistItems', 2);
+        $this->assertSame([$first->id], $task->checklistItems()->pluck('id')->take(1)->all());
+    }
+
+    public function test_reordering_rejects_foreign_items_and_public_access(): void
+    {
+        $team = Team::factory()->create();
+        $user = User::factory()->forTeam($team)->create();
+        $task = Task::factory()->forTeam($team)->create();
+        $item = $task->checklistItems()->create(['label' => 'Local', 'sort_order' => 0]);
+        $foreign = Task::factory()->create()->checklistItems()->create(['label' => 'Outra equipe', 'sort_order' => 0]);
+        $panel = Livewire::actingAs($user)->test(TaskManager::class, ['team' => $team])->call('edit', $task->id);
+        $panel->call('moveChecklistItem', 0, 1, $item->id, $foreign->id)
+            ->assertReturned(false)->assertHasErrors('checklist');
+        session()->put('public_access_authenticated', true);
+        $panel->call('moveChecklistItem', 0, 1)->assertForbidden();
+        $this->assertSame([$item->id], $task->checklistItems()->pluck('id')->all());
+        $this->assertSame(0, $task->histories()->count());
+    }
+
     public function test_completion_of_a_removed_step_reports_a_conflict_and_refreshes_the_checklist(): void
     {
         $team = Team::factory()->create();

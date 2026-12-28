@@ -8,6 +8,8 @@ final readonly class ChecklistChangeData
         public ?int $itemId,
         public ?string $newLabel,
         public ?bool $completed,
+        public ?int $targetId = null,
+        public bool $afterTarget = false,
     ) {}
 
     public static function add(string $label): self
@@ -23,5 +25,10 @@ final readonly class ChecklistChangeData
     public static function complete(int $id, bool $completed): self
     {
         return new self($id, null, $completed);
+    }
+
+    public static function move(int $id, int $targetId, bool $afterTarget): self
+    {
+        return new self($id, null, null, $targetId, $afterTarget);
     }
 }

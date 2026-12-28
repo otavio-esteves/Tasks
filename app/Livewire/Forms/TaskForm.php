@@ -112,6 +112,21 @@ class TaskForm extends Form
         $this->checklistItems = array_values($this->checklistItems);
     }
 
+    public function moveChecklistItem(int $from, int $to): bool
+    {
+        if (! isset($this->checklistItems[$from], $this->checklistItems[$to])) {
+            return false;
+        }
+
+        $moved = array_splice($this->checklistItems, $from, 1);
+        array_splice($this->checklistItems, $to, 0, $moved);
+        foreach ($this->checklistItems as $index => $item) {
+            $this->checklistItems[$index]['sort_order'] = $index;
+        }
+
+        return true;
+    }
+
     /** @param list<string> $labels */
     public function applyDefaultChecklist(array $labels): void
     {

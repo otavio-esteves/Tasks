@@ -323,7 +323,6 @@ class TaskManager extends Component
             return true;
         }
 
-        $this->resetErrorBag('checklist');
         $this->form->validateOnly('newChecklistItem');
         $label = trim($this->form->newChecklistItem);
         if ($label !== '') {
@@ -349,10 +348,27 @@ class TaskManager extends Component
             return false;
         }
 
-        $this->resetErrorBag('checklist');
-        $this->persistChecklistChange(ChecklistChangeData::remove($itemId));
+        return $this->persistChecklistChange(ChecklistChangeData::remove($itemId));
+    }
 
-        return true;
+    public function moveChecklistItem(int $from, int $to, ?int $itemId = null, ?int $targetId = null): bool
+    {
+        $this->authorize('editAny', [Task::class, $this->team]);
+
+        if ($from === $to || $from < 0 || $to < 0) {
+            return false;
+        }
+        if (! $this->form->taskId) {
+            return $this->form->moveChecklistItem($from, $to);
+        }
+
+        $itemId ??= $this->form->checklistItems[$from]['id'] ?? null;
+        $targetId ??= $this->form->checklistItems[$to]['id'] ?? null;
+        if ($itemId === null || $targetId === null || $itemId === $targetId) {
+            return false;
+        }
+
+        return $this->persistChecklistChange(ChecklistChangeData::move($itemId, $targetId, $from < $to));
     }
 
     public function closeModal(): true|string
@@ -1022,14 +1038,7 @@ class TaskManager extends Component
                 return false;
             }
 
-            $this->resetErrorBag('checklist');
-            try {
-                $this->persistChecklistChange(ChecklistChangeData::complete($itemId, $completed ?? ! ($item['is_completed'] ?? false)));
-            } catch (ChecklistItemRemoved $e) {
-                $task = app(GetTask::class)->handle($this->team->id, $this->form->taskId);
-                $this->form->checklistItems = UpdateTaskData::fromTask($task)->checklistItemsForMutation();
-                $this->addError('checklist', $e->getMessage());
-
+            if (! $this->persistChecklistChange(ChecklistChangeData::complete($itemId, $completed ?? ! ($item['is_completed'] ?? false)))) {
                 return false;
             }
         } elseif ($item !== null) {
@@ -1046,13 +1055,25 @@ class TaskManager extends Component
         return true;
     }
 
-    private function persistChecklistChange(ChecklistChangeData $change): void
+    private function persistChecklistChange(ChecklistChangeData $change): bool
     {
+        $this->resetErrorBag('checklist');
         $task = app(GetTask::class)->handle($this->team->id, (int) $this->form->taskId);
         $this->authorize('update', $task);
 
-        $updated = app(UpdateTaskChecklist::class)->handle($task, auth()->id(), $change);
+        try {
+            $updated = app(UpdateTaskChecklist::class)->handle($task, auth()->id(), $change);
+        } catch (ChecklistItemRemoved $e) {
+            $task = app(GetTask::class)->handle($this->team->id, (int) $this->form->taskId);
+            $this->form->checklistItems = UpdateTaskData::fromTask($task)->checklistItemsForMutation();
+            $this->addError('checklist', $e->getMessage());
+
+            return false;
+        }
+
         $this->form->checklistItems = UpdateTaskData::fromTask($updated)->checklistItemsForMutation();
+
+        return true;
     }
 
     /**

@@ -120,6 +120,35 @@ class DefaultCategoryChecklistTest extends TestCase
         $this->assertSame([true, false, false], $items->pluck('is_completed')->all());
     }
 
+    public function test_reordering_the_category_only_changes_the_template_for_future_tasks(): void
+    {
+        $team = Team::factory()->create();
+        $user = User::factory()->forTeam($team)->create();
+        $category = Category::factory()->for($team)->create(['default_checklist' => ['A', 'B', 'C']]);
+        $panel = Livewire::actingAs($user)->test(TaskManager::class, ['team' => $team])
+            ->set('form.title', 'Primeira tarefa')->set('form.categoryId', $category->id)
+            ->call('moveChecklistItem', 2, 0)->assertReturned(true)
+            ->call('save')->assertHasNoErrors();
+
+        $task = $category->tasks()->sole();
+        $this->assertSame(['C', 'A', 'B'], $task->checklistItems()->pluck('label')->all());
+        $panel->call('edit', $task->id)->call('toggleChecklistItem', 0)
+            ->call('moveChecklistItem', 1, 2)->assertReturned(true)->call('closeModal');
+        $this->assertSame(['A', 'B', 'C'], $category->refresh()->default_checklist);
+
+        Livewire::actingAs(User::factory()->admin()->create())->test(CategoryManager::class)
+            ->call('edit', $category->id)->set('form.defaultChecklist', "B\nA\nC")
+            ->call('store')->assertHasNoErrors();
+        $this->actingAs($user);
+        $panel->call('edit', $task->id)->assertSet('form.checklistItems.0.label', 'C')
+            ->assertSet('form.checklistItems.0.is_completed', true)
+            ->call('closeModal')->set('form.title', 'Segunda tarefa')->set('form.categoryId', $category->id)
+            ->call('save')->assertHasNoErrors();
+
+        $this->assertSame(['C', 'B', 'A'], $task->checklistItems()->pluck('label')->all());
+        $this->assertSame(['B', 'A', 'C'], $category->tasks()->where('title', 'Segunda tarefa')->sole()->checklistItems()->pluck('label')->all());
+    }
+
     public function test_editing_a_task_keeps_its_existing_checklist(): void
     {
         $team = Team::factory()->create();
