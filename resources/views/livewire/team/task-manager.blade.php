@@ -97,7 +97,6 @@
         viewMode: localStorage.getItem('taskViewMode') === 'list' ? 'list' : 'grid'
      }"
      x-init="
-        const mobileView = window.matchMedia('(max-width: 767px)');
         const restorePanelView = () => {
             const view = new URLSearchParams(window.location.search).get('view');
             const views = publicVisitor
@@ -109,12 +108,6 @@
                 $wire.selectPanel(nextPanel);
             }
         };
-        const enforceCardView = () => {
-            if (mobileView.matches) {
-                viewMode = 'grid';
-                localStorage.setItem('taskViewMode', 'grid');
-            }
-        };
         restorePanelView();
         $watch('sidebarOpen', open => { if (open) $wire.refreshNotifications(); });
         const requestedTask = Number(new URLSearchParams(window.location.search).get('task'));
@@ -124,8 +117,6 @@
             window.history.replaceState(window.history.state, '', url);
             $wire.edit(requestedTask);
         }
-        enforceCardView();
-        mobileView.addEventListener('change', enforceCardView);
         window.addEventListener('popstate', restorePanelView);
         setTheme(selectedTheme);
         $wire.$hook('commit', ({ commit, fail }) => {
@@ -1095,18 +1086,18 @@
         </div>
 
         <div class="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:justify-self-end xl:justify-self-end">
-            <div class="hidden h-8 items-center rounded-md border border-input bg-background p-0.5 md:flex" role="group" aria-label="Modo de visualização">
+            <div class="flex h-10 shrink-0 items-center rounded-md border border-input bg-background p-0.5 sm:h-8" role="group" aria-label="Modo de visualização">
                 <button type="button"
                     x-on:click="viewMode = 'grid'; localStorage.setItem('taskViewMode', 'grid')"
-                    aria-label="Visualização em grade" :aria-pressed="viewMode === 'grid'"
-                    class="flex h-6 w-7 items-center justify-center rounded-sm transition-colors"
+                    aria-label="Visualização em grade" title="Cards" :aria-pressed="viewMode === 'grid'"
+                    class="flex h-full w-9 items-center justify-center rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-7"
                     :class="viewMode === 'grid' ? 'bg-accent text-accent-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'">
                     <i class="ph ph-squares-four text-sm"></i>
                 </button>
                 <button type="button"
                     x-on:click="viewMode = 'list'; localStorage.setItem('taskViewMode', 'list')"
-                    aria-label="Visualização em lista" :aria-pressed="viewMode === 'list'"
-                    class="hidden h-6 w-7 items-center justify-center rounded-sm transition-colors sm:flex"
+                    aria-label="Visualização em lista" title="Lista" :aria-pressed="viewMode === 'list'"
+                    class="flex h-full w-9 items-center justify-center rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-7"
                     :class="viewMode === 'list' ? 'bg-accent text-accent-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'">
                     <i class="ph ph-list text-sm"></i>
                 </button>
@@ -1363,7 +1354,7 @@
                     </div>
 
                     <div x-show="viewMode === 'list'" x-cloak
-                        class="relative grid min-h-[72px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-3 py-3 sm:px-4 lg:grid-cols-[6.5rem_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.8fr)_7rem_6rem_8rem] lg:gap-4">
+                        class="relative grid min-h-[72px] grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] items-center gap-x-3 gap-y-2 px-3 py-3 sm:px-4 lg:grid-cols-[6.5rem_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.8fr)_7rem_6rem_8rem] lg:gap-4">
                         <span class="text-xs font-medium text-muted-foreground">{{ $task->code }}</span>
                         <div class="min-w-0" @if (! $isPublicVisitor) wire:dblclick="startInlineEdit({{ $task->id }}, 'title')" title="Clique duas vezes para editar o título" @endif>
                             @if ($inlineEditingTaskId === $task->id && $inlineEditingField === 'title')
