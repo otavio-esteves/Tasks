@@ -19,9 +19,9 @@
             <dialog wire:key="announcement-editor-{{ $editingId ?? 'new' }}" wire:ignore.self x-data
                 x-init="$el.showModal()" x-on:cancel.prevent="$refs.close.click()" x-on:keydown.escape.stop
                 aria-labelledby="announcement-form-title" aria-describedby="announcement-form-description"
-                class="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-shadcn border border-border bg-background p-0 text-foreground shadow-md backdrop:bg-black/70 backdrop:backdrop-blur-sm">
+                class="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-shadcn border border-border bg-background p-0 text-foreground shadow-md [overflow-wrap:anywhere] backdrop:bg-black/70 backdrop:backdrop-blur-sm">
                 <div class="flex items-center gap-3 border-b border-border px-4 py-3 sm:px-5 sm:py-4">
-                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-muted-foreground" aria-hidden="true">
+                    <span class="hidden h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-muted-foreground sm:flex" aria-hidden="true">
                         <i class="ph ph-megaphone text-lg"></i>
                     </span>
                     <div class="min-w-0 flex-1">
@@ -55,12 +55,12 @@
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-[1fr_1.4fr] gap-2 border-t border-border bg-muted/30 px-4 py-3 sm:flex sm:justify-end sm:px-5">
+                    <div class="flex flex-wrap justify-end gap-2 border-t border-border bg-muted/30 px-4 py-3 sm:px-5">
                         <button type="button" wire:click="cancel" wire:loading.attr="disabled" wire:target="save, cancel"
-                            class="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-4 text-sm font-medium shadow-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
+                            class="inline-flex min-h-9 grow items-center justify-center rounded-md border border-input bg-background px-4 text-sm font-medium shadow-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 sm:grow-0">
                             Cancelar
                         </button>
-                        <x-primary-button wire:loading.attr="disabled" wire:target="save, cancel" class="gap-2">
+                        <x-primary-button wire:loading.attr="disabled" wire:target="save, cancel" class="h-auto min-h-9 grow gap-2 sm:grow-0">
                             <i class="ph {{ $editingId === null ? 'ph-paper-plane-tilt' : 'ph-floppy-disk' }} hidden text-base sm:inline-block" aria-hidden="true"></i>
                             {{ $editingId === null ? 'Publicar aviso' : 'Salvar alterações' }}
                         </x-primary-button>
@@ -94,8 +94,8 @@
             <div @class(['grid gap-3', 'lg:grid-cols-2' => $announcements->count() > 1])>
                 @forelse ($announcements as $announcement)
                     <article wire:key="announcement-{{ $announcement->id }}" class="card-enter min-w-0 rounded-md border border-border bg-card p-3 text-card-foreground shadow-sm sm:p-4">
-                        <div class="flex items-start justify-between gap-2">
-                            <div class="min-w-0">
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <div class="min-w-0 flex-1 basis-24">
                                 <h3 class="break-words text-sm font-semibold">{{ $announcement->title }}</h3>
                                 <time datetime="{{ $announcement->created_at->toDateString() }}" class="mt-1 block text-xs text-muted-foreground">{{ $announcement->created_at->format('d/m/Y') }}</time>
                             </div>
@@ -123,8 +123,9 @@
                             x-data="{ expanded: false, truncated: false }" class="mt-3">
                             <p id="announcement-body-{{ $announcement->id }}" class="whitespace-pre-wrap break-words text-sm leading-6"
                                 x-bind:class="{ 'line-clamp-4': !expanded }"
-                                x-resize="truncated = $el.scrollHeight > $el.clientHeight">{{ $announcement->body }}</p>
-                            <button type="button" x-cloak x-show="expanded || truncated" x-on:click="expanded = !expanded"
+                                x-resize="if (!expanded) truncated = $el.scrollHeight > $el.clientHeight">{{ $announcement->body }}</p>
+                            <button type="button" x-cloak x-show="expanded || truncated"
+                                x-on:click="expanded = !expanded; if (!expanded) $nextTick(() => $el.closest('article').scrollIntoView({ block: 'nearest' }))"
                                 x-bind:aria-expanded="expanded" aria-controls="announcement-body-{{ $announcement->id }}"
                                 class="mt-1 inline-flex min-h-8 items-center gap-1 rounded-md text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                                 <span x-text="expanded ? 'Ler menos' : 'Ler mais'">Ler mais</span>
@@ -156,12 +157,12 @@
                             <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300" aria-hidden="true">
                                 <i class="ph ph-clock-countdown text-lg"></i>
                             </span>
-                            <span class="min-w-0 flex-1 sm:flex sm:items-center sm:gap-3">
+                            <span class="min-w-0 flex-1 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
                                 <span class="min-w-0 flex-1">
                                     <span class="block break-words text-sm font-medium group-hover:underline">{{ $task->title }}</span>
                                     <span class="mt-1 block break-words text-xs text-muted-foreground">{{ $task->code }} · {{ $task->team?->name }}</span>
                                 </span>
-                                <span class="mt-1 block shrink-0 text-xs font-medium text-amber-800 dark:text-amber-300 sm:mt-0">
+                                <span class="mt-1 block max-w-full text-xs font-medium text-amber-800 dark:text-amber-300 sm:mt-0">
                                     Prazo vencido em <time datetime="{{ $task->due_date?->toDateString() }}">{{ $task->due_date?->format('d/m/Y') }}</time>
                                 </span>
                             </span>

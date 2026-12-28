@@ -1,6 +1,6 @@
 @if ($paginator->hasPages())
     <nav role="navigation" aria-label="Paginação" class="flex items-center justify-between gap-3">
-        <div class="flex w-full items-center justify-between gap-2 sm:hidden">
+        <div class="flex w-full flex-wrap items-center justify-between gap-2 sm:hidden">
             @if ($paginator->onFirstPage())
                 <span class="inline-flex h-10 items-center rounded-md border border-border bg-muted px-3 text-xs font-medium text-muted-foreground opacity-60 dark:border-zinc-800 dark:bg-black" aria-disabled="true">
                     {{ __('pagination.previous') }}
@@ -24,7 +24,7 @@
             @endif
         </div>
 
-        <div class="hidden w-full items-center justify-between gap-4 sm:flex">
+        <div class="hidden w-full flex-wrap items-center justify-between gap-4 sm:flex">
             <p class="text-xs text-muted-foreground">
                 @if ($paginator->firstItem())
                     Exibindo <span class="font-medium text-foreground">{{ $paginator->firstItem() }}–{{ $paginator->lastItem() }}</span> de <span class="font-medium text-foreground">{{ $paginator->total() }}</span>
@@ -33,7 +33,7 @@
                 @endif
             </p>
 
-            <div class="inline-flex items-center rounded-md border border-input bg-background p-0.5 shadow-sm dark:border-zinc-800 dark:bg-black">
+            <div class="inline-flex max-w-full flex-wrap items-center rounded-md border border-input bg-background p-0.5 shadow-sm dark:border-zinc-800 dark:bg-black">
                 @if ($paginator->onFirstPage())
                     <span class="flex h-7 w-7 items-center justify-center rounded-sm text-muted-foreground opacity-45" aria-disabled="true" aria-label="{{ __('pagination.previous') }}">
                         <i class="ph ph-caret-left text-sm" aria-hidden="true"></i>
