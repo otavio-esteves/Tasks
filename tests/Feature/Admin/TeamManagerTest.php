@@ -15,6 +15,25 @@ class TeamManagerTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_team_edits_merge_independent_changes_and_preserve_conflicting_drafts(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $team = Team::factory()->create(['name' => 'Equipe Original', 'icon' => 'buildings']);
+        $first = Livewire::actingAs($admin)->test(TeamManager::class)->call('edit', $team->id);
+        $second = Livewire::actingAs(User::factory()->admin()->create())->test(TeamManager::class)->call('edit', $team->id);
+        $third = Livewire::actingAs($admin)->test(TeamManager::class)->call('edit', $team->id);
+
+        $first->set('form.name', 'Equipe Alterada')->call('store')->assertHasNoErrors();
+        $second->set('form.icon', 'leaf')->call('store')->assertHasNoErrors();
+        $third->set('form.name', 'Outro nome')->call('store')
+            ->assertHasErrors('form.conflict')->assertSee('Outra edição alterou a equipe')
+            ->assertSet('form.name', 'Outro nome')->assertSet('isModalOpen', true);
+
+        $this->assertDatabaseHas('teams', [
+            'id' => $team->id, 'name' => 'Equipe Alterada', 'slug' => 'equipe-alterada', 'icon' => 'leaf',
+        ]);
+    }
+
     public function test_admin_can_create_update_and_delete_team_through_livewire(): void
     {
         $admin = User::factory()->admin()->create();

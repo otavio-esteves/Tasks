@@ -6,12 +6,17 @@ use App\Application\Teams\Data\CreateTeamData;
 use App\Application\Teams\Data\UpdateTeamData;
 use App\Application\Teams\SaveTeam;
 use App\Models\Team;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Validate;
 use Livewire\Form;
 
 class TeamForm extends Form
 {
+    #[Locked]
     public ?int $selected_id = null;
+
+    #[Locked]
+    public array $original = [];
 
     #[Validate('required|string|min:3|max:255')]
     public string $name = '';
@@ -28,6 +33,7 @@ class TeamForm extends Form
         $this->name = $team->name;
         $this->description = $team->description;
         $this->icon = $team->icon;
+        $this->original = $team->only(['name', 'description', 'icon']);
     }
 
     public function save(SaveTeam $saveTeam): void
@@ -35,18 +41,10 @@ class TeamForm extends Form
         $this->name = trim($this->name);
         $this->validate();
 
-        $data = $this->selected_id
-            ? UpdateTeamData::fromArray([
-                'name' => (string) $this->name,
-                'description' => $this->description,
-                'icon' => $this->icon,
-            ])
-            : CreateTeamData::fromArray([
-                'name' => (string) $this->name,
-                'description' => $this->description,
-                'icon' => $this->icon,
-            ]);
+        $values = ['name' => $this->name, 'description' => $this->description, 'icon' => $this->icon];
+        $original = $this->selected_id ? UpdateTeamData::fromArray($this->original) : null;
+        $data = $this->selected_id ? UpdateTeamData::fromArray($values) : CreateTeamData::fromArray($values);
 
-        $saveTeam->handle($this->selected_id, $data);
+        $saveTeam->handle($this->selected_id, $data, $original);
     }
 }

@@ -147,6 +147,7 @@
 
                 <form wire:submit="store">
                     <div class="space-y-4 p-4 sm:px-5 sm:py-5">
+                        @error('form.conflict') <p role="alert" class="text-sm text-destructive">{{ $message }}</p> @enderror
                         @php
                             $teamIcons = ['buildings', 'users-three', 'wrench', 'leaf', 'heartbeat', 'graduation-cap', 'shield-check', 'truck', 'lightbulb', 'briefcase'];
                         @endphp

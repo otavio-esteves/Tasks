@@ -6,6 +6,7 @@ use App\Application\Teams\DeleteTeam;
 use App\Application\Teams\GetTeam;
 use App\Application\Teams\Queries\ListTeams;
 use App\Application\Teams\SaveTeam;
+use App\Domain\Teams\Exceptions\TeamEditConflict;
 use App\Domain\Teams\Exceptions\TeamHasActiveDependencies;
 use App\Domain\Teams\Exceptions\TeamNameAlreadyExists;
 use App\Domain\Teams\Exceptions\TeamNotFound;
@@ -78,6 +79,8 @@ class TeamManager extends Component
             $this->form->reset();
         } catch (ValidationException $e) {
             throw $e;
+        } catch (TeamEditConflict $e) {
+            $this->addError('form.conflict', $e->getMessage());
         } catch (TeamNameAlreadyExists $e) {
             $this->addError('form.name', $e->getMessage());
         } catch (TeamNotFound $e) {
@@ -94,6 +97,7 @@ class TeamManager extends Component
         try {
             $record = $getTeam->handle($id);
             $this->authorize('update', $record);
+            $this->resetValidation();
             $this->form->setTeam($record);
             $this->isModalOpen = true;
         } catch (TeamNotFound $e) {

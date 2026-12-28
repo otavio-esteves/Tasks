@@ -4,6 +4,7 @@ namespace App\Infrastructure\Persistence\Eloquent;
 
 use App\Application\Teams\Contracts\TeamRepository;
 use App\Application\Teams\Data\TeamMutationData;
+use App\Domain\Teams\Exceptions\TeamEditConflict;
 use App\Domain\Teams\Exceptions\TeamHasActiveDependencies;
 use App\Domain\Teams\Exceptions\TeamNotFound;
 use App\Models\Category;
@@ -63,14 +64,21 @@ class EloquentTeamRepository implements TeamRepository
 
     public function save(?Team $team, TeamMutationData $data, string $slug): Team
     {
-        $team ??= new Team;
-        $team->fill([
-            ...$data->toPersistenceArray(),
-            'slug' => $slug,
-        ]);
-        $team->save();
+        return DB::transaction(function () use ($team, $data, $slug): Team {
+            if ($team === null) {
+                $team = new Team;
+            } else {
+                $locked = Team::query()->lockForUpdate()->find($team->id) ?? throw new TeamNotFound;
+                if ($locked->getRawOriginal() !== $team->getRawOriginal()) {
+                    throw new TeamEditConflict;
+                }
+                $team = $locked;
+            }
 
-        return $team->refresh();
+            $team->fill([...$data->toPersistenceArray(), 'slug' => $slug])->save();
+
+            return $team->refresh();
+        });
     }
 
     public function delete(Team $team): void
