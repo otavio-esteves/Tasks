@@ -70,42 +70,18 @@
         @endif
     @endcan
 
-    <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <section aria-labelledby="overdue-announcements-title" @unless($composing) wire:poll.60s.visible @endunless class="min-w-0">
-            <div class="mb-2 flex min-h-9 flex-wrap items-center justify-between gap-2">
-                <h2 id="overdue-announcements-title" class="font-semibold tracking-tight">Tarefas em atraso</h2>
-                <span class="text-xs text-muted-foreground">{{ $overdueTasks->total() }} {{ $overdueTasks->total() === 1 ? 'tarefa' : 'tarefas' }}</span>
-            </div>
-            <ul class="overflow-hidden rounded-shadcn border border-border bg-card text-card-foreground shadow-sm">
-                @forelse ($overdueTasks as $task)
-                    <li wire:key="overdue-task-{{ $task->id }}" class="border-b border-border last:border-b-0">
-                        <a href="{{ route('teams.tasks', ['team' => $task->team_id, 'view' => 'announcements', 'task' => $task->id]) }}"
-                            class="group flex items-start gap-3 px-3 py-3 transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4">
-                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300" aria-hidden="true">
-                                <i class="ph ph-clock-countdown text-lg"></i>
-                            </span>
-                            <span class="min-w-0 flex-1">
-                                <span class="block break-words text-sm font-medium group-hover:underline">{{ $task->title }}</span>
-                                <span class="mt-1 block break-words text-xs text-muted-foreground">{{ $task->code }} · {{ $task->team?->name }}</span>
-                                <span class="mt-1.5 block text-xs font-medium text-amber-800 dark:text-amber-300">
-                                    Prazo vencido em <time datetime="{{ $task->due_date?->toDateString() }}">{{ $task->due_date?->format('d/m/Y') }}</time>
-                                </span>
-                            </span>
-                            <i class="ph ph-caret-right mt-2 shrink-0 text-sm text-muted-foreground" aria-hidden="true"></i>
-                        </a>
-                    </li>
-                @empty
-                    <li class="px-4 py-7 text-center text-sm text-muted-foreground">Nenhuma tarefa em atraso.</li>
-                @endforelse
-            </ul>
-            @if ($overdueTasks->hasPages())
-                <div class="mt-3">{{ $overdueTasks->links('vendor.pagination.tasks') }}</div>
-            @endif
-        </section>
-
+    <div class="space-y-6">
         <section aria-labelledby="published-announcements-title" class="min-w-0">
             <div class="mb-2 flex min-h-9 flex-wrap items-center justify-between gap-2">
-                <h2 id="published-announcements-title" class="font-semibold tracking-tight">Avisos publicados</h2>
+                <h2 id="published-announcements-title" class="mr-auto font-semibold tracking-tight">Mural de avisos</h2>
+                @if ($overdueTasks->total() > 0)
+                    <a href="#overdue-announcements-title"
+                        x-on:click.prevent="$refs.overdueTitle.focus({ preventScroll: true }); $refs.overdueTitle.scrollIntoView({ block: 'start' })"
+                        class="inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-amber-800 hover:bg-amber-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-amber-300">
+                        <i class="ph ph-arrow-down" aria-hidden="true"></i>
+                        Ver {{ $overdueTasks->total() }} {{ $overdueTasks->total() === 1 ? 'tarefa' : 'tarefas' }} em atraso
+                    </a>
+                @endif
                 @can('manage', \App\Models\Announcement::class)
                     <button type="button" wire:click="create" x-on:click="opener = $el" aria-haspopup="dialog" wire:loading.attr="disabled" wire:target="create, edit, save" @disabled($composing)
                         class="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
@@ -115,9 +91,9 @@
                 @endcan
             </div>
 
-            <div class="space-y-3">
+            <div @class(['grid gap-3', 'lg:grid-cols-2' => $announcements->count() > 1])>
                 @forelse ($announcements as $announcement)
-                    <article wire:key="announcement-{{ $announcement->id }}" class="card-enter min-w-0 rounded-shadcn border border-border bg-card p-3 text-card-foreground shadow-sm sm:p-4">
+                    <article wire:key="announcement-{{ $announcement->id }}" class="card-enter min-w-0 rounded-md border border-border bg-card p-3 text-card-foreground shadow-sm sm:p-4">
                         <div class="flex items-start justify-between gap-2">
                             <div class="min-w-0">
                                 <h3 class="break-words text-sm font-semibold">{{ $announcement->title }}</h3>
@@ -143,14 +119,61 @@
                                 </div>
                             @endcan
                         </div>
-                        <p class="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed">{{ $announcement->body }}</p>
+                        <div wire:key="announcement-body-{{ $announcement->id }}-{{ md5($announcement->body) }}"
+                            x-data="{ expanded: false, truncated: false }" class="mt-3">
+                            <p id="announcement-body-{{ $announcement->id }}" class="whitespace-pre-wrap break-words text-sm leading-6"
+                                x-bind:class="{ 'line-clamp-4': !expanded }"
+                                x-resize="truncated = $el.scrollHeight > $el.clientHeight">{{ $announcement->body }}</p>
+                            <button type="button" x-cloak x-show="expanded || truncated" x-on:click="expanded = !expanded"
+                                x-bind:aria-expanded="expanded" aria-controls="announcement-body-{{ $announcement->id }}"
+                                class="mt-1 inline-flex min-h-8 items-center gap-1 rounded-md text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                                <span x-text="expanded ? 'Ler menos' : 'Ler mais'">Ler mais</span>
+                                <span class="sr-only">sobre {{ $announcement->title }}</span>
+                                <i class="ph ph-caret-down" x-bind:class="{ 'rotate-180': expanded }" aria-hidden="true"></i>
+                            </button>
+                        </div>
                     </article>
                 @empty
-                    <p class="rounded-shadcn border border-border bg-card px-4 py-7 text-center text-sm text-muted-foreground shadow-sm">Nenhum aviso publicado.</p>
+                    <p class="rounded-md border border-border bg-card px-4 py-7 text-center text-sm text-muted-foreground shadow-sm">Nenhum aviso publicado.</p>
                 @endforelse
             </div>
             @if ($announcements->hasPages())
                 <div class="mt-3">{{ $announcements->links('vendor.pagination.tasks') }}</div>
+            @endif
+        </section>
+
+        <section aria-labelledby="overdue-announcements-title" @unless($composing) wire:poll.60s.visible @endunless class="min-w-0">
+            <div class="mb-2 flex min-h-9 flex-wrap items-center justify-between gap-2">
+                <h2 id="overdue-announcements-title" x-ref="overdueTitle" tabindex="-1"
+                    class="scroll-mt-4 rounded-sm font-semibold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Tarefas em atraso</h2>
+                <span class="text-xs text-muted-foreground">{{ $overdueTasks->total() }} {{ $overdueTasks->total() === 1 ? 'tarefa' : 'tarefas' }}</span>
+            </div>
+            <ul class="overflow-hidden rounded-md border border-border bg-card text-card-foreground shadow-sm">
+                @forelse ($overdueTasks as $task)
+                    <li wire:key="overdue-task-{{ $task->id }}" class="border-b border-border last:border-b-0">
+                        <a href="{{ route('teams.tasks', ['team' => $task->team_id, 'view' => 'announcements', 'task' => $task->id]) }}"
+                            class="group flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4">
+                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300" aria-hidden="true">
+                                <i class="ph ph-clock-countdown text-lg"></i>
+                            </span>
+                            <span class="min-w-0 flex-1 sm:flex sm:items-center sm:gap-3">
+                                <span class="min-w-0 flex-1">
+                                    <span class="block break-words text-sm font-medium group-hover:underline">{{ $task->title }}</span>
+                                    <span class="mt-1 block break-words text-xs text-muted-foreground">{{ $task->code }} · {{ $task->team?->name }}</span>
+                                </span>
+                                <span class="mt-1 block shrink-0 text-xs font-medium text-amber-800 dark:text-amber-300 sm:mt-0">
+                                    Prazo vencido em <time datetime="{{ $task->due_date?->toDateString() }}">{{ $task->due_date?->format('d/m/Y') }}</time>
+                                </span>
+                            </span>
+                            <i class="ph ph-caret-right shrink-0 text-sm text-muted-foreground" aria-hidden="true"></i>
+                        </a>
+                    </li>
+                @empty
+                    <li class="px-4 py-7 text-center text-sm text-muted-foreground">Nenhuma tarefa em atraso.</li>
+                @endforelse
+            </ul>
+            @if ($overdueTasks->hasPages())
+                <div class="mt-3">{{ $overdueTasks->links('vendor.pagination.tasks') }}</div>
             @endif
         </section>
     </div>
