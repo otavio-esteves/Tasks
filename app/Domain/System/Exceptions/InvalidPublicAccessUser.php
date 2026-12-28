@@ -8,6 +8,6 @@ class InvalidPublicAccessUser extends DomainException
 {
     public function __construct()
     {
-        parent::__construct('Selecione um usuário comum, verificado e vinculado a uma equipe para o acesso sem login.');
+        parent::__construct('Selecione um usuário comum vinculado a uma equipe ativa para o acesso sem login.');
     }
 }

@@ -41,6 +41,8 @@ O nome padrão é **Tasks**. `APP_NAME` permite personalizar o nome mostrado no 
 
 ## Atualizar uma instalação existente
 
+**Configuração de acesso:** a migration `2026_12_28_000000_enforce_single_system_setting` mantém uma única linha em `system_settings`. Se houver registros com valores diferentes de `login_required` ou `public_user_id`, confirme com o administrador qual configuração deve prevalecer antes de repetir a migration. A migration consolida duplicatas idênticas e interrompe a execução diante de divergências.
+
 **Atualização de segurança:** a migration de privilégio administrativo não promove contas antigas automaticamente. Antes do deploy, identifique os administradores legítimos; após migrar, conceda o acesso explicitamente com `sail artisan users:admin email@example.com`. Não é necessário verificar o e-mail. Veja [o procedimento completo](security.md).
 
 Mantenha o `.env` e as credenciais do banco existentes. Altere `APP_NAME` para `Tasks` e execute:

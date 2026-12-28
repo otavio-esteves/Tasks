@@ -22,7 +22,7 @@ class GetPublicAccessUser
 
         $user = $this->users->find($access->publicUserId);
 
-        if ($user === null || $user->isAdmin() || $user->team_id === null) {
+        if ($user === null || $user->isAdmin() || $user->team_id === null || ! $user->team()->exists()) {
             return null;
         }
 

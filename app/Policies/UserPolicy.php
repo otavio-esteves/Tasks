@@ -32,6 +32,6 @@ class UserPolicy
 
         $access = $this->getSystemAccess->handle();
 
-        return $access->loginRequired || $access->publicUserId !== $user->id;
+        return ! $access->usesPublicAccount($user->id);
     }
 }

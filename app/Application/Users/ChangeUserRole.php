@@ -29,7 +29,7 @@ class ChangeUserRole
         }
 
         $access = $this->settings->getAccess();
-        if ($isAdministrator && ! $access->loginRequired && $access->publicUserId === $user->id) {
+        if ($isAdministrator && $access->usesPublicAccount($user->id)) {
             throw new PublicAccessUserCannotBeAdministrator;
         }
 
