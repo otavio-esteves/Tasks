@@ -8,7 +8,7 @@ const icons = {
         'arrow-down', 'arrow-left', 'arrow-right', 'arrow-up', 'buildings', 'calendar', 'calendar-blank',
         'caret-down', 'caret-left', 'caret-right', 'caret-up', 'chart-bar', 'chart-bar-horizontal',
         'chart-pie-slice', 'check', 'check-circle', 'check-square', 'circle', 'clipboard-text', 'clock',
-        'clock-countdown', 'clock-counter-clockwise', 'download-simple', 'faders', 'file', 'file-pdf',
+        'clock-countdown', 'clock-counter-clockwise', 'dots-six-vertical', 'download-simple', 'faders', 'file', 'file-pdf',
         'file-text', 'files', 'floppy-disk', 'folder', 'folder-open', 'folder-plus', 'funnel', 'gear',
         'gear-six', 'info', 'list', 'list-plus', 'lock-key', 'lock-key-open', 'magnifying-glass',
         'megaphone', 'minus-circle', 'monitor', 'moon', 'paint-brush', 'paper-plane-tilt', 'paperclip',

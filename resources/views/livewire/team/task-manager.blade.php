@@ -1751,12 +1751,14 @@
                         </div>
                     </div>
 
-                    <ul class="space-y-2 flex-1 overflow-y-auto custom-scrollbar mb-4 min-h-0">
+                    <ul x-checklist-sort="checklist.move(from, to)" class="space-y-2 flex-1 overflow-y-auto custom-scrollbar mb-4 min-h-0">
                         <template x-for="(item, index) in checklist.items" :key="index">
                             <li class="checklist-item group flex items-center rounded-md border border-border bg-card text-card-foreground shadow-sm transition-colors hover:bg-accent/50">
+                                <x-checklist-handle x-bind:disabled="checklist.items.length < 2 || (mode === 'edit' && !item.id)"
+                                    x-bind:aria-label="'Reordenar ' + item.label" />
                                 <button type="button" x-on:click="checklist.enqueue({ method: 'toggleChecklistItem', index, id: item.id, completed: !item.is_completed })"
                                     :disabled="mode === 'edit' && !item.id"
-                                    class="flex min-w-0 flex-1 items-center gap-3 p-2.5 text-left"
+                                    class="flex min-w-0 flex-1 items-center gap-2 p-2.5 pl-0 text-left"
                                     :aria-pressed="item.is_completed"
                                     :aria-label="'Alternar conclusão de ' + item.label">
                                     <span class="flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-checkbox border border-primary transition-colors"
@@ -1770,7 +1772,7 @@
                                     x-on:click="checklist.enqueue({ method: 'removeChecklistItem', index, id: item.id })"
                                     :disabled="mode === 'edit' && !item.id"
                                     :aria-label="'Remover ' + item.label + ' do checklist'"
-                                    class="mr-2.5 text-muted-foreground transition-colors hover:text-destructive focus:opacity-100 group-hover:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0">
+                                    class="grid h-9 w-9 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:text-destructive focus:opacity-100 group-hover:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0">
                                     <i class="ph ph-trash text-lg" aria-hidden="true"></i>
                                 </button>
                             </li>

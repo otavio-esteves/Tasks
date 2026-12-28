@@ -14,6 +14,9 @@ document.addEventListener('alpine:init', () => {
                 for (const change of this.pending) {
                     if (change.method === 'addChecklistItem') {
                         items.push({ label: change.label, is_completed: false });
+                    } else if (change.method === 'moveChecklistItem') {
+                        const [item] = items.splice(change.index, 1);
+                        if (item) items.splice(change.target, 0, item);
                     } else {
                         const index = change.id == null ? change.index : items.findIndex(item => item.id === change.id);
                         if (index < 0 || !items[index]) continue;
@@ -52,6 +55,21 @@ document.addEventListener('alpine:init', () => {
                 this.enqueue({ method: 'addChecklistItem', label });
             },
 
+            move(index, target) {
+                if (this.settled || index === target) return;
+
+                const items = this.items;
+                if (!items[index] || !items[target]) return;
+
+                this.enqueue({
+                    method: 'moveChecklistItem',
+                    index,
+                    target,
+                    id: items[index].id,
+                    targetId: items[target].id,
+                });
+            },
+
             enqueue(change) {
                 this.pending.push(change);
                 if (this.settled) return;
@@ -67,6 +85,8 @@ document.addEventListener('alpine:init', () => {
                 if (change.method === 'addChecklistItem') {
                     wire.form.newChecklistItem = change.label;
                     wire.addChecklistItem();
+                } else if (change.method === 'moveChecklistItem') {
+                    wire.moveChecklistItem(change.index, change.target, change.id ?? null, change.targetId ?? null);
                 } else if (change.method === 'toggleChecklistItem') {
                     wire.toggleChecklistItem(change.index, change.id ?? null, change.completed);
                 } else {

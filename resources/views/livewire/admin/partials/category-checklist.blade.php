@@ -9,24 +9,25 @@
     </div>
 
     <div wire:ignore x-cloak>
-        <ul x-ref="list" class="max-h-[min(40dvh,20rem)] space-y-2 overflow-y-auto custom-scrollbar" aria-label="Etapas do checklist">
+        <ul x-ref="list" x-checklist-sort="move(from, to)" class="max-h-[min(40dvh,20rem)] space-y-2 overflow-y-auto custom-scrollbar" aria-label="Etapas do checklist">
             <template x-for="(item, index) in items" :key="index">
-                <li class="checklist-item flex items-center rounded-md border border-border bg-card text-card-foreground shadow-sm"
+                <li class="checklist-item flex flex-wrap items-center rounded-md border border-border bg-card text-card-foreground shadow-sm"
                     :data-editing="editing === index ? 'true' : null">
+                    <x-checklist-handle x-show="editing !== index" x-bind:disabled="editing !== null || items.length < 2"
+                        x-bind:aria-label="'Reordenar ' + item" />
                     <button type="button" x-show="editing !== index" x-on:click="edit(index)" :disabled="editing !== null"
                         :aria-label="'Editar ' + item" title="Editar etapa"
-                        class="flex min-w-0 flex-1 items-center gap-3 rounded-md p-2.5 text-left hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
-                        <span class="h-4 w-4 shrink-0 rounded-checkbox border border-primary bg-background" aria-hidden="true"></span>
+                        class="flex min-w-0 flex-1 basis-16 items-center gap-2 rounded-md p-2.5 text-left hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
                         <span class="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]" x-text="item"></span>
                         <i class="ph ph-pencil-simple text-base text-muted-foreground" aria-hidden="true"></i>
                     </button>
-                    <div x-show="editing === null" class="flex shrink-0 items-center pr-1.5">
-                        <button type="button" x-on:click="move(index, -1)" :disabled="index === 0"
+                    <div x-show="editing === null" class="ml-auto flex shrink-0 items-center pr-1.5">
+                        <button type="button" x-on:click="move(index, index - 1)" :disabled="index === 0"
                             :aria-label="'Mover ' + item + ' para cima'" title="Mover para cima"
                             class="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-30">
                             <i class="ph ph-arrow-up" aria-hidden="true"></i>
                         </button>
-                        <button type="button" x-on:click="move(index, 1)" :disabled="index === items.length - 1"
+                        <button type="button" x-on:click="move(index, index + 1)" :disabled="index === items.length - 1"
                             :aria-label="'Mover ' + item + ' para baixo'" title="Mover para baixo"
                             class="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-30">
                             <i class="ph ph-arrow-down" aria-hidden="true"></i>

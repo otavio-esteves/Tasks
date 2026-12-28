@@ -60,9 +60,8 @@ document.addEventListener('alpine:init', () => {
             this.error = '';
         },
 
-        move(index, direction) {
-            const target = index + direction;
-            if (target < 0 || target >= this.items.length) return;
+        move(index, target) {
+            if (this.editing !== null || target < 0 || target >= this.items.length || index === target) return;
 
             const [item] = this.items.splice(index, 1);
             this.items.splice(target, 0, item);

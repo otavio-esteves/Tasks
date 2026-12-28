@@ -1,6 +1,7 @@
 import './bootstrap';
 import './loading-indicator';
 import './task-checklist';
+import './checklist-sort';
 import './category-checklist';
 import './task-date-field';
 import './task-progress-chart';

@@ -264,7 +264,49 @@ label:has(.system-checkbox:focus-visible) {
     translate: 0 8px;
 }
 
+[x-checklist-sort] {
+    position: relative;
+}
+
+[x-checklist-sort][data-sorting]::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: var(--slot-top);
+    height: var(--slot-height);
+    border: 1px dashed hsl(var(--primary) / 0.4);
+    border-radius: var(--radius-control);
+    background: hsl(var(--primary) / 0.05);
+    pointer-events: none;
+}
+
+.checklist-item[data-dragging] {
+    opacity: 0;
+}
+
+.checklist-floating {
+    position: fixed;
+    inset: 0 auto auto 0;
+    z-index: 100;
+    pointer-events: none;
+    border-color: hsl(var(--primary) / 0.35);
+    box-shadow: 0 8px 20px hsl(0 0% 0% / 0.16), 0 2px 5px hsl(0 0% 0% / 0.08);
+    will-change: transform;
+}
+
 @media (prefers-reduced-motion: no-preference) {
+    [x-checklist-sort][data-sorting] .checklist-item {
+        transition: translate 180ms var(--motion-ease);
+    }
+
+    [x-checklist-sort][data-sorting]::before {
+        transition: top 180ms var(--motion-ease);
+    }
+
+    .checklist-floating {
+        rotate: 0.8deg;
+    }
+
     button, button.transition-colors, button[data-field].border-input {
         transition-property: scale, background-color, color, border-color, box-shadow, opacity;
         transition-duration: 180ms;
@@ -326,7 +368,7 @@ label:has(.system-checkbox:focus-visible) {
     }
 
     :where([role="dialog"][aria-modal="true"]:not([x-show]) > div,
-        dialog[open], .checklist-item, [role="status"]:not(.loading-indicator)) {
+        dialog[open], .checklist-item:not(.checklist-floating), [role="status"]:not(.loading-indicator)) {
         animation: enter 220ms var(--motion-ease);
     }
 
