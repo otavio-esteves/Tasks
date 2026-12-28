@@ -230,6 +230,7 @@ class TaskLivewireTest extends TestCase
             ->test(TaskManager::class, ['team' => $team])
             ->call('startInlineEdit', $task->id, 'category_id')
             ->assertSee('data-testid="inline-category-options"', false)
+            ->assertSee('order-last col-span-full', false)
             ->assertSee('min-w-52', false);
     }
 

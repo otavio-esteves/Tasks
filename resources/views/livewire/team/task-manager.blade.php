@@ -1271,6 +1271,7 @@
                     $status = $task->status;
                     $isCompleted = $status === \App\Domain\Tasks\TaskStatus::Completed;
                     $isUrgent = (bool) $task->is_urgent;
+                    $editingCategory = $inlineEditingTaskId === $task->id && $inlineEditingField === 'category_id';
                     $overdue = ! $isCompleted && $task->due_date?->lt(today());
 
                     $statusDotClass = match ($status) {
@@ -1354,6 +1355,9 @@
                     </div>
 
                     <div x-show="viewMode === 'list'" x-cloak
+                        @if ($editingCategory)
+                            x-data="{ open: true }" x-on:click.outside="$wire.cancelInlineEdit()" x-on:keydown.escape.stop.prevent="$wire.cancelInlineEdit()"
+                        @endif
                         class="relative grid min-h-[72px] grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] items-center gap-x-3 gap-y-2 px-3 py-3 sm:px-4 lg:grid-cols-[6.5rem_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.8fr)_7rem_6rem_8rem] lg:gap-4">
                         <span class="text-xs font-medium text-muted-foreground">{{ $task->code }}</span>
                         <div class="min-w-0" @if (! $isPublicVisitor) wire:dblclick="startInlineEdit({{ $task->id }}, 'title')" title="Clique duas vezes para editar o título" @endif>
@@ -1385,20 +1389,14 @@
                             @endif
                         </div>
 
-                        <div class="min-w-0" @if (! $isPublicVisitor) wire:dblclick="startInlineEdit({{ $task->id }}, 'category_id')" title="Clique duas vezes para editar a categoria" @endif>
-                            @if ($inlineEditingTaskId === $task->id && $inlineEditingField === 'category_id')
-                                <div class="relative z-20" x-data="{ open: true }" x-on:click.stop x-on:dblclick.stop x-on:click.outside="$wire.cancelInlineEdit()">
-                                    <button type="button" data-field x-on:click="open = !open" class="flex h-8 w-full items-center gap-2 rounded-md border border-input bg-muted/50 px-2 text-left text-xs shadow-sm outline-none">
-                                        <span class="min-w-0 flex-1 truncate">{{ optional($categories->firstWhere('id', (int) $inlineEditValue))->name ?? 'Categoria' }}</span><i class="ph ph-caret-down text-xs"></i>
-                                    </button>
-                                    <div x-show="open" x-cloak data-testid="inline-category-options" class="mt-1 max-h-44 min-w-52 overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md">
-                                        @foreach($categories as $category)
-                                            <button type="button" wire:click="selectInlineCategory({{ $category->id }})" x-on:click="open = false" class="flex w-full items-center justify-between rounded-sm px-2 py-1.5 text-left text-xs hover:bg-accent">
-                                                <span class="truncate">{{ $category->name }}</span>@if ((int) $inlineEditValue === $category->id)<i class="ph ph-check"></i>@endif
-                                            </button>
-                                        @endforeach
-                                    </div>
-                                </div>
+                        <div class="min-w-0"
+                            @if (! $isPublicVisitor) wire:dblclick="startInlineEdit({{ $task->id }}, 'category_id')" title="Clique duas vezes para editar a categoria" @endif>
+                            @if ($editingCategory)
+                                <button type="button" data-field x-init="$nextTick(() => $el.focus())" x-on:click.stop="open = !open" x-on:dblclick.stop :aria-expanded="open"
+                                    aria-controls="inline-category-{{ $task->id }}" aria-label="Selecionar categoria"
+                                    class="flex h-8 w-full items-center gap-2 rounded-md border border-input bg-muted/50 px-2 text-left text-xs shadow-sm focus-visible:ring-2 focus-visible:ring-ring">
+                                    <span class="min-w-0 flex-1 truncate">{{ optional($categories->firstWhere('id', (int) $inlineEditValue))->name ?? 'Categoria' }}</span><i class="ph ph-caret-down text-xs"></i>
+                                </button>
                                 @error('inlineEditValue') <span class="mt-1 block text-xs text-destructive">{{ $message }}</span> @enderror
                             @else
                                 <span class="block truncate text-xs text-muted-foreground">{{ $task->category->name ?? 'Sem categoria' }}</span>
@@ -1438,6 +1436,17 @@
                                 <span class="h-1.5 w-1.5 rounded-full {{ $statusDotClass }}"></span>
                                 {{ $status->label() }}
                         </button>
+                        @endif
+                        @if ($editingCategory)
+                            <div id="inline-category-{{ $task->id }}" x-show="open" x-cloak x-on:click.stop x-on:dblclick.stop data-testid="inline-category-options"
+                                class="order-last col-span-full max-h-44 w-full max-w-md sm:min-w-52 overflow-y-auto rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-sm lg:col-start-4 lg:col-end-8">
+                                @foreach($categories as $category)
+                                    <button type="button" wire:click="selectInlineCategory({{ $category->id }})"
+                                        class="flex w-full items-center justify-between rounded-sm px-2 py-1.5 text-left text-xs hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                                        <span class="min-w-0 [overflow-wrap:anywhere]">{{ $category->name }}</span>@if ((int) $inlineEditValue === $category->id)<i class="ph ph-check"></i>@endif
+                                    </button>
+                                @endforeach
+                            </div>
                         @endif
                     </div>
                 </article>
