@@ -36,6 +36,15 @@ interface UserRepository
 
     public function deleteAccount(int $userId): void;
 
-    /** @param list<int> $teamIds */
-    public function setTeams(User $user, array $teamIds, int $actorId): User;
+    /**
+     * @param  list<int>  $teamIds
+     * @param  list<int>|null  $originalTeamIds
+     */
+    public function setTeams(
+        User $user,
+        array $teamIds,
+        int $actorId,
+        ?array $originalTeamIds = null,
+        ?int $confirmedPublicTeamId = null,
+    ): User;
 }

@@ -60,7 +60,7 @@
                             <div class="max-h-52 space-y-1 overflow-y-auto rounded-md border border-border bg-muted/20 p-2 custom-scrollbar">
                                 @forelse ($teams as $teamOption)
                                     <label class="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent">
-                                        <input type="checkbox" wire:model="editTeamIds" value="{{ $teamOption->id }}" class="system-checkbox">
+                                        <input type="checkbox" wire:model.live="editTeamIds" value="{{ $teamOption->id }}" class="system-checkbox">
                                         <span>{{ $teamOption->name }}</span>
                                     </label>
                                 @empty
@@ -69,12 +69,21 @@
                             </div>
                         </fieldset>
                         <p class="text-xs text-muted-foreground">{{ $editingUserIsAdministrator ? 'Administradores podem ficar sem equipe. ' : 'Selecione pelo menos uma equipe. ' }}Ao remover uma equipe, as atribuições às tarefas dela serão removidas.</p>
+                        @if ($isPublicAccount)
+                            <p class="text-sm font-medium">Esta conta permite a leitura da equipe principal sem login.</p>
+                            @if ($newPublicTeam)
+                                <label wire:key="confirm-public-team-{{ $newPublicTeam->id }}" class="flex items-start gap-2 rounded-md border border-border bg-muted/40 p-3 text-sm">
+                                    <input type="checkbox" wire:model="confirmPublicTeamChange" class="system-checkbox mt-0.5 shrink-0" required>
+                                    <span class="[overflow-wrap:anywhere]">Confirmo que visitantes poderão consultar as tarefas e os indicadores de <strong>{{ $newPublicTeam->name }}</strong> sem login.</span>
+                                </label>
+                            @endif
+                        @endif
                         @error('editTeamIds')<p class="text-xs text-destructive" role="alert">{{ $message }}</p>@enderror
                         @error('editTeamIds.*')<p class="text-xs text-destructive" role="alert">{{ $message }}</p>@enderror
                     </div>
                     <div class="flex flex-wrap justify-end gap-2 border-t border-border bg-muted/30 px-4 py-3 sm:px-5">
                         <button type="button" wire:click="closeTeamEdit" class="min-h-9 rounded-md border border-input bg-background px-4 text-sm font-medium shadow-sm hover:bg-accent">Cancelar</button>
-                        <button type="submit" class="min-h-9 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90">Salvar equipes</button>
+                        <button type="submit" wire:loading.attr="disabled" wire:target="editTeamIds,saveTeams" class="min-h-9 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90 disabled:opacity-50">Salvar equipes</button>
                     </div>
                 </form>
             </div>

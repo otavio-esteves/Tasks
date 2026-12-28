@@ -3,13 +3,19 @@
 namespace Tests\Feature\Admin;
 
 use App\Application\Tasks\Validators\EnsureAssigneesBelongToTeam;
+use App\Application\Teams\DeleteTeam;
+use App\Application\Users\ChangeUserTeams;
+use App\Application\Users\CreateUser;
+use App\Application\Users\Data\CreateUserData;
 use App\Application\Users\Queries\ListTeamUsers;
+use App\Domain\Users\Exceptions\InvalidUserTeam;
 use App\Livewire\Admin\UserManager;
 use App\Models\SystemSetting;
 use App\Models\Task;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -17,6 +23,74 @@ use Tests\TestCase;
 class UserManagerTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_concurrent_team_additions_preserve_assignments_and_stale_removals_require_review(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $primary = Team::factory()->create();
+        $second = Team::factory()->create();
+        $third = Team::factory()->create();
+        $user = User::factory()->forTeam($primary)->create();
+        $first = Livewire::actingAs($admin)->test(UserManager::class)->call('openTeamEdit', $user->id);
+        $other = Livewire::actingAs(User::factory()->admin()->create())->test(UserManager::class)->call('openTeamEdit', $user->id);
+        $stale = Livewire::actingAs($admin)->test(UserManager::class)->call('openTeamEdit', $user->id);
+
+        $first->set('editTeamIds', [(string) $primary->id, (string) $second->id])->call('saveTeams')->assertHasNoErrors();
+        $task = Task::factory()->forTeam($second)->create();
+        $task->assignees()->attach($user);
+        $other->set('editTeamIds', [(string) $primary->id, (string) $third->id])->call('saveTeams')->assertHasNoErrors();
+        $stale->set('editTeamIds', [(string) $third->id])->call('saveTeams')
+            ->assertHasErrors('editTeamIds')->assertSee('Outra edição alterou os vínculos')->assertSet('isTeamEditOpen', true);
+
+        $this->assertSame($primary->id, $user->refresh()->team_id);
+        $this->assertEqualsCanonicalizing([$primary->id, $second->id, $third->id], $user->teamIds());
+        $this->assertDatabaseHas('task_user', ['task_id' => $task->id, 'user_id' => $user->id]);
+        $this->assertDatabaseMissing('task_histories', ['task_id' => $task->id]);
+    }
+
+    public function test_user_transfer_rechecks_team_after_initial_validation(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $user = User::factory()->forTeam(Team::factory()->create())->create();
+        $originalId = $user->team_id;
+        $target = Team::factory()->create();
+        $this->deleteTeamAfterValidation($target);
+
+        try {
+            app(ChangeUserTeams::class)->handle($user->id, [$target->id], $admin->id);
+            $this->fail('O vínculo com a equipe excluída deveria ser recusado.');
+        } catch (InvalidUserTeam) {
+            $this->assertSoftDeleted($target);
+            $this->assertSame($originalId, $user->refresh()->team_id);
+        }
+
+    }
+
+    public function test_user_creation_rechecks_team_after_initial_validation(): void
+    {
+        $target = Team::factory()->create();
+        $this->deleteTeamAfterValidation($target);
+
+        try {
+            app(CreateUser::class)->handle(new CreateUserData('Nova pessoa', 'nova@example.com', 'password', $target->id, false));
+            $this->fail('A criação com a equipe excluída deveria ser recusada.');
+        } catch (InvalidUserTeam) {
+            $this->assertSoftDeleted($target);
+            $this->assertDatabaseMissing('users', ['email' => 'nova@example.com']);
+        }
+    }
+
+    private function deleteTeamAfterValidation(Team $target): void
+    {
+        $deleted = false;
+        DB::listen(function ($event) use ($target, &$deleted): void {
+            if (! $deleted && str_contains($event->sql, 'select * from "teams" where "teams"."id"')) {
+                $deleted = true;
+                app(DeleteTeam::class)->handle($target->id);
+            }
+        });
+
+    }
 
     public function test_user_list_is_paginated_and_search_resets_the_page(): void
     {

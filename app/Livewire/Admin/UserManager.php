@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin;
 
+use App\Application\System\Queries\GetSystemAccess;
 use App\Application\Teams\Queries\ListTeamOptions;
 use App\Application\Users\ChangeUserRole;
 use App\Application\Users\ChangeUserTeams;
@@ -12,11 +13,14 @@ use App\Application\Users\Queries\ListUsers;
 use App\Domain\Users\Exceptions\InvalidUserTeam;
 use App\Domain\Users\Exceptions\LastAdministratorRequired;
 use App\Domain\Users\Exceptions\PublicAccessUserCannotBeAdministrator;
+use App\Domain\Users\Exceptions\PublicTeamChangeRequiresConfirmation;
 use App\Domain\Users\Exceptions\UserEmailAlreadyExists;
 use App\Domain\Users\Exceptions\UserNotFound;
+use App\Domain\Users\Exceptions\UserTeamEditConflict;
 use App\Livewire\Concerns\InteractsWithFriendlyExceptions;
 use App\Models\User;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithPagination;
 use Throwable;
@@ -36,6 +40,7 @@ class UserManager extends Component
 
     public bool $isTeamEditOpen = false;
 
+    #[Locked]
     public ?int $editingUserId = null;
 
     public string $editingUserName = '';
@@ -44,6 +49,12 @@ class UserManager extends Component
 
     /** @var list<string> */
     public array $editTeamIds = [];
+
+    /** @var list<int> */
+    #[Locked]
+    public array $originalTeamIds = [];
+
+    public bool $confirmPublicTeamChange = false;
 
     public string $name = '';
 
@@ -102,16 +113,21 @@ class UserManager extends Component
         $this->editingUserId = $user->id;
         $this->editingUserName = $user->name;
         $this->editingUserIsAdministrator = $user->isAdmin();
-        $this->editTeamIds = collect([$user->team_id, ...$user->additionalTeams->pluck('id')->all()])
-            ->filter(fn ($id): bool => $id !== null)
-            ->map(fn ($id): string => (string) $id)
-            ->all();
+        $this->originalTeamIds = $user->teamIds();
+        $this->editTeamIds = array_map('strval', $this->originalTeamIds);
+        $this->confirmPublicTeamChange = false;
         $this->isTeamEditOpen = true;
+    }
+
+    public function updatedEditTeamIds(): void
+    {
+        $this->confirmPublicTeamChange = false;
+        $this->resetErrorBag('editTeamIds');
     }
 
     public function closeTeamEdit(): void
     {
-        $this->reset(['isTeamEditOpen', 'editingUserId', 'editingUserName', 'editingUserIsAdministrator', 'editTeamIds']);
+        $this->reset(['isTeamEditOpen', 'editingUserId', 'editingUserName', 'editingUserIsAdministrator', 'editTeamIds', 'originalTeamIds', 'confirmPublicTeamChange']);
         $this->resetValidation();
     }
 
@@ -130,10 +146,16 @@ class UserManager extends Component
 
         try {
             $teamIds = array_map('intval', $validated['editTeamIds']);
-            $changeUserTeams->handle($user->id, $teamIds, (int) auth()->id());
+            $changeUserTeams->handle(
+                $user->id,
+                $teamIds,
+                (int) auth()->id(),
+                $this->originalTeamIds,
+                $this->confirmPublicTeamChange ? ($teamIds[0] ?? null) : null,
+            );
             $this->closeTeamEdit();
             session()->flash('user-message', 'Equipes do usuário atualizadas com sucesso.');
-        } catch (InvalidUserTeam $e) {
+        } catch (InvalidUserTeam|UserTeamEditConflict|PublicTeamChangeRequiresConfirmation $e) {
             $this->addError('editTeamIds', $e->getMessage());
         } catch (Throwable $e) {
             $this->flashUnexpected($e, 'Não foi possível atualizar a equipe agora.', 'user-error');
@@ -171,13 +193,22 @@ class UserManager extends Component
         }
     }
 
-    public function render(ListUsers $listUsers, ListTeamOptions $listTeamOptions)
+    public function render(ListUsers $listUsers, ListTeamOptions $listTeamOptions, GetSystemAccess $getSystemAccess)
     {
         $this->authorize('viewAny', User::class);
+        $teams = $this->isCreateOpen || $this->isTeamEditOpen ? $listTeamOptions->handle() : collect();
+        $isPublicAccount = $this->isTeamEditOpen && $this->editingUserId !== null
+            && $getSystemAccess->handle()->usesPublicAccount($this->editingUserId);
+        $primaryId = $this->originalTeamIds[0] ?? null;
+        $newPublicTeam = $isPublicAccount && ! in_array($primaryId, array_map('intval', $this->editTeamIds), true)
+            ? $teams->firstWhere('id', (int) ($this->editTeamIds[0] ?? 0))
+            : null;
 
         return view('livewire.admin.user-manager', [
             'users' => $listUsers->handle($this->search),
-            'teams' => $this->isCreateOpen || $this->isTeamEditOpen ? $listTeamOptions->handle() : collect(),
+            'teams' => $teams,
+            'isPublicAccount' => $isPublicAccount,
+            'newPublicTeam' => $newPublicTeam,
         ]);
     }
 

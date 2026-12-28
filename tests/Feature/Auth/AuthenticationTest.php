@@ -12,6 +12,18 @@ class AuthenticationTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_legacy_user_with_a_deleted_primary_team_is_redirected_to_an_active_team_or_pending_access(): void
+    {
+        $team = Team::factory()->create();
+        $user = User::factory()->forTeam($team)->create();
+        $team->delete();
+        $this->actingAs($user)->get('/')->assertRedirect(route('access.pending'));
+
+        $active = Team::factory()->create();
+        $user->additionalTeams()->attach($active);
+        $this->get('/')->assertRedirect(route('teams.tasks', $active));
+    }
+
     public function test_login_screen_can_be_rendered(): void
     {
         $response = $this->get('/login');

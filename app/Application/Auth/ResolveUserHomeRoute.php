@@ -13,10 +13,12 @@ class ResolveUserHomeRoute
 
     public function handle(User $user): RedirectTargetData
     {
-        if ($user->team_id !== null) {
+        $team = $user->team_id === null ? null : $user->team()->first();
+        $team ??= $user->additionalTeams()->orderBy('teams.id')->first();
+        if ($team instanceof Team) {
             return new RedirectTargetData(
                 routeName: 'teams.tasks',
-                parameters: ['team' => $user->team_id],
+                parameters: ['team' => $team->id],
             );
         }
 

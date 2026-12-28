@@ -15,9 +15,17 @@ class ChangeUserTeams
         private readonly TeamRepository $teams,
     ) {}
 
-    /** @param list<int> $teamIds */
-    public function handle(int $userId, array $teamIds, int $actorId): User
-    {
+    /**
+     * @param  list<int>  $teamIds
+     * @param  list<int>|null  $originalTeamIds  Equipe principal seguida das adicionais ao abrir o formulário.
+     */
+    public function handle(
+        int $userId,
+        array $teamIds,
+        int $actorId,
+        ?array $originalTeamIds = null,
+        ?int $confirmedPublicTeamId = null,
+    ): User {
         $user = $this->users->find($userId) ?? throw new UserNotFound;
 
         $teamIds = array_values(array_unique($teamIds));
@@ -26,6 +34,6 @@ class ChangeUserTeams
             throw new InvalidUserTeam;
         }
 
-        return $this->users->setTeams($user, $teamIds, $actorId);
+        return $this->users->setTeams($user, $teamIds, $actorId, $originalTeamIds, $confirmedPublicTeamId);
     }
 }

@@ -7,18 +7,96 @@ use App\Application\System\Queries\GetPublicAccessUser;
 use App\Application\System\UpdateSystemAccess;
 use App\Domain\Tasks\TaskStatus;
 use App\Livewire\Admin\SystemAccessManager;
+use App\Livewire\Admin\UserManager;
 use App\Livewire\Team\TaskManager;
 use App\Models\Task;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Livewire\Volt\Volt;
+use RuntimeException;
 use Tests\TestCase;
 
 class SystemAccessManagerTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_public_team_changes_require_confirmation_for_the_selected_destination(): void
+    {
+        $primary = Team::factory()->create();
+        $second = Team::factory()->create(['name' => 'Atendimento']);
+        $third = Team::factory()->create(['name' => 'Financeiro']);
+        $publicUser = User::factory()->forTeam($primary)->create();
+        $admin = User::factory()->admin()->create();
+        app(UpdateSystemAccess::class)->handle(new SystemAccessData(false, $publicUser->id));
+        $task = Task::factory()->forTeam($primary)->create();
+        $task->assignees()->attach($publicUser);
+
+        $panel = Livewire::actingAs($admin)->test(UserManager::class)
+            ->call('openTeamEdit', $publicUser->id)->assertSee('Esta conta permite a leitura')
+            ->set('editTeamIds', [(string) $primary->id, (string) $second->id])
+            ->assertDontSee('Confirmo que visitantes')->call('saveTeams')->assertHasNoErrors()
+            ->call('openTeamEdit', $publicUser->id)
+            ->set('editTeamIds', [(string) $third->id])->assertSee('Confirmo que visitantes')->assertSee('Financeiro')
+            ->set('confirmPublicTeamChange', true)
+            ->set('editTeamIds', [(string) $second->id])->assertSet('confirmPublicTeamChange', false)
+            ->call('saveTeams')->assertHasErrors('editTeamIds')->assertSet('isTeamEditOpen', true);
+
+        $this->assertSame($primary->id, $publicUser->refresh()->team_id);
+        $this->assertDatabaseHas('task_user', ['task_id' => $task->id, 'user_id' => $publicUser->id]);
+        $panel->set('confirmPublicTeamChange', true)->call('saveTeams')->assertHasNoErrors();
+        $this->assertSame($second->id, $publicUser->refresh()->team_id);
+        auth()->logout();
+        $this->get(route('teams.tasks', $primary))->assertForbidden();
+        $this->get(route('teams.tasks', $second))->assertOk();
+        $this->get(route('teams.tasks', $third))->assertForbidden();
+    }
+
+    public function test_public_account_selected_after_opening_the_editor_still_requires_confirmation(): void
+    {
+        $user = User::factory()->forTeam(Team::factory()->create())->create();
+        $target = Team::factory()->create();
+        $panel = Livewire::actingAs(User::factory()->admin()->create())->test(UserManager::class)
+            ->call('openTeamEdit', $user->id)->set('editTeamIds', [(string) $target->id]);
+
+        app(UpdateSystemAccess::class)->handle(new SystemAccessData(false, $user->id));
+        $panel->call('saveTeams')->assertHasErrors('editTeamIds')->assertSee('Confirmo que visitantes');
+        $this->assertSame($user->team_id, $user->fresh()->team_id);
+    }
+
+    public function test_access_changes_reuse_one_record_and_revoke_public_reading(): void
+    {
+        $user = User::factory()->forTeam(Team::factory()->create())->create();
+        $settings = app(UpdateSystemAccess::class);
+        $settings->handle(new SystemAccessData(false, $user->id));
+        $id = DB::table('system_settings')->value('id');
+        $settings->handle(new SystemAccessData(true, null));
+
+        $this->assertDatabaseCount('system_settings', 1);
+        $this->assertDatabaseHas('system_settings', ['id' => $id, 'login_required' => true, 'public_user_id' => null]);
+        $this->get(route('teams.tasks', $user->team_id))->assertRedirect(route('login'));
+    }
+
+    public function test_settings_migration_consolidates_identical_rows_and_rejects_conflicting_values(): void
+    {
+        $migration = require database_path('migrations/2026_12_28_000000_enforce_single_system_setting.php');
+        $migration->down();
+        DB::table('system_settings')->insert([['login_required' => true], ['login_required' => true]]);
+        $migration->up();
+        $this->assertDatabaseCount('system_settings', 1);
+
+        $migration->down();
+        DB::table('system_settings')->insert(['login_required' => false]);
+        try {
+            $migration->up();
+            $this->fail('Configurações divergentes exigem revisão.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('configurações de acesso divergentes', $e->getMessage());
+            $this->assertDatabaseCount('system_settings', 2);
+        }
+    }
 
     public function test_admin_can_enable_public_access_through_a_common_team_user(): void
     {

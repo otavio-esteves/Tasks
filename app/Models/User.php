@@ -84,4 +84,15 @@ class User extends Authenticatable
     {
         return $this->team_id === $teamId || $this->additionalTeams->contains('id', $teamId);
     }
+
+    /** @return list<int> */
+    public function teamIds(): array
+    {
+        $ids = $this->additionalTeams->pluck('id')->all();
+        if ($this->team_id !== null) {
+            array_unshift($ids, $this->team_id);
+        }
+
+        return $ids;
+    }
 }
