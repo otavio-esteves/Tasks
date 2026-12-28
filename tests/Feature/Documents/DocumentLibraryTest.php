@@ -26,6 +26,123 @@ class DocumentLibraryTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_admin_can_delete_uploaded_files_and_empty_folders_from_the_current_location(): void
+    {
+        $disk = Storage::fake('local');
+        $team = Team::factory()->create();
+        $admin = User::factory()->admin()->create();
+        $folder = DocumentFolder::create(['team_id' => $team->id, 'name' => 'Contratos']);
+        $child = DocumentFolder::create(['team_id' => $team->id, 'parent_id' => $folder->id, 'name' => '2026']);
+        $library = Livewire::actingAs($admin)->test(DocumentLibrary::class, ['team' => $team])
+            ->assertSee('aria-label="Excluir pasta Contratos"', false)
+            ->call('deleteFolder', $folder->id)->assertHasErrors('deletion')
+            ->call('openFolder', $folder->id)->call('openFolder', $child->id)
+            ->call('showUploadForm')
+            ->set('pendingFiles', [UploadedFile::fake()->createWithContent('contrato.txt', 'Contrato de teste.')])
+            ->call('uploadDocuments')->assertHasNoErrors()
+            ->assertSee('aria-label="Excluir arquivo contrato.txt"', false)
+            ->assertSee('confirm-action', false);
+
+        $document = TeamDocument::query()->sole();
+        $disk->assertExists($document->path);
+        $library->call('openFolder', $folder->id)
+            ->call('deleteFolder', $child->id)->assertHasErrors('deletion')
+            ->assertSee('Exclua os arquivos e as subpastas')
+            ->call('openFolder', $child->id)->call('deleteDocument', $document->id)
+            ->assertHasNoErrors()->assertSee('Arquivo excluído.')->assertDontSee('contrato.txt')
+            ->assertSet('folderId', $child->id);
+        $this->assertModelMissing($document);
+        $disk->assertMissing($document->path);
+        $this->actingAs($admin)->get(route('teams.documents.download', [$team, $document]))->assertNotFound();
+
+        $library->call('openFolder', $folder->id)->call('deleteFolder', $child->id)
+            ->assertHasNoErrors()->assertSee('Pasta excluída.')->assertSet('folderId', $folder->id)
+            ->call('openFolder', null)->call('deleteFolder', $folder->id)
+            ->assertHasNoErrors()->assertSee('Nenhum arquivo ou pasta neste local.');
+        $this->assertDatabaseCount('document_folders', 0);
+    }
+
+    public function test_members_cannot_delete_files_or_folders_even_by_calling_livewire_directly(): void
+    {
+        $disk = Storage::fake('local');
+        $team = Team::factory()->create();
+        $member = User::factory()->forTeam($team)->create();
+        $folder = DocumentFolder::create(['team_id' => $team->id, 'name' => 'Contratos']);
+        $document = TeamDocument::create(['team_id' => $team->id, 'name' => 'nota.txt', 'path' => 'team-documents/nota.txt', 'size' => 4]);
+        $disk->put($document->path, 'nota');
+
+        Livewire::actingAs($member)->test(DocumentLibrary::class, ['team' => $team])
+            ->assertDontSee('Excluir pasta')->assertDontSee('Excluir arquivo')
+            ->assertSee('Baixar nota.txt')->call('deleteDocument', $document->id)->assertForbidden();
+        Livewire::actingAs($member)->test(DocumentLibrary::class, ['team' => $team])
+            ->call('deleteFolder', $folder->id)->assertForbidden();
+        $this->assertModelExists($document);
+        $this->assertModelExists($folder);
+        $disk->assertExists($document->path);
+    }
+
+    public function test_admin_cannot_delete_items_from_another_team_or_a_different_folder(): void
+    {
+        $disk = Storage::fake('local');
+        $team = Team::factory()->create();
+        $other = Team::factory()->create();
+        $admin = User::factory()->admin()->create();
+        $parent = DocumentFolder::create(['team_id' => $team->id, 'name' => 'Pasta']);
+        $child = DocumentFolder::create(['team_id' => $team->id, 'parent_id' => $parent->id, 'name' => 'Subpasta']);
+        $otherFolder = DocumentFolder::create(['team_id' => $other->id, 'name' => 'Outra equipe']);
+        $nested = TeamDocument::create(['team_id' => $team->id, 'folder_id' => $parent->id, 'name' => 'a.txt', 'path' => 'team-documents/a.txt', 'size' => 1]);
+        $foreign = TeamDocument::create(['team_id' => $other->id, 'name' => 'b.txt', 'path' => 'team-documents/b.txt', 'size' => 1]);
+        $disk->put($nested->path, 'a');
+        $disk->put($foreign->path, 'b');
+
+        foreach ([$child, $otherFolder] as $folder) {
+            Livewire::actingAs($admin)->test(DocumentLibrary::class, ['team' => $team])
+                ->call('deleteFolder', $folder->id)->assertNotFound();
+            $this->assertModelExists($folder);
+        }
+        foreach ([$nested, $foreign] as $document) {
+            Livewire::actingAs($admin)->test(DocumentLibrary::class, ['team' => $team])
+                ->call('deleteDocument', $document->id)->assertNotFound();
+            $this->assertModelExists($document);
+            $disk->assertExists($document->path);
+        }
+    }
+
+    public function test_failed_storage_deletion_keeps_the_document_record_for_retry(): void
+    {
+        $disk = Storage::fake('local');
+        $team = Team::factory()->create();
+        $document = TeamDocument::create(['team_id' => $team->id, 'name' => 'nota.txt', 'path' => 'team-documents/nota.txt', 'size' => 4]);
+        $disk->put($document->path, 'nota');
+        Storage::shouldReceive('disk')->with('local')->once()->andReturn($failingDisk = \Mockery::mock());
+        $failingDisk->shouldReceive('delete')->with($document->path)->once()->andReturnFalse();
+
+        Livewire::actingAs(User::factory()->admin()->create())->test(DocumentLibrary::class, ['team' => $team])
+            ->call('deleteDocument', $document->id)->assertHasErrors('deletion')
+            ->assertSee('Não foi possível excluir o arquivo.')->assertSee('nota.txt');
+        $this->assertModelExists($document);
+        $disk->assertExists($document->path);
+    }
+
+    public function test_deleting_the_last_item_on_a_page_only_adjusts_the_affected_list(): void
+    {
+        Storage::fake('local');
+        $team = Team::factory()->create();
+        foreach (range(1, 21) as $index) {
+            $folder = DocumentFolder::create(['team_id' => $team->id, 'name' => sprintf('Pasta %02d', $index)]);
+            TeamDocument::create(['team_id' => $team->id, 'name' => "nota-{$index}.txt", 'path' => "team-documents/{$index}.txt", 'size' => 1]);
+        }
+        $document = TeamDocument::query()->oldest('id')->firstOrFail();
+
+        Livewire::actingAs(User::factory()->admin()->create())->test(DocumentLibrary::class, ['team' => $team])
+            ->call('nextPage', 'documentFoldersPage')->call('nextPage', 'teamDocumentsPage')
+            ->call('deleteFolder', $folder->id)->assertHasNoErrors()
+            ->assertSet('paginators.documentFoldersPage', 1)->assertSet('paginators.teamDocumentsPage', 2)
+            ->assertSee('Pasta 01')->assertSee('nota-1.txt')
+            ->call('deleteDocument', $document->id)->assertHasNoErrors()
+            ->assertSet('paginators.teamDocumentsPage', 1)->assertSee('nota-21.txt');
+    }
+
     public function test_team_member_can_create_nested_folders_upload_and_download_documents(): void
     {
         Storage::fake('local');
@@ -272,6 +389,8 @@ class DocumentLibraryTest extends TestCase
         $this->get(route('teams.documents.download', [$team, $document]))->assertForbidden();
         $this->get(route('teams.documents.download', [$team, $document->id + 1]))->assertForbidden();
         $this->get(route('teams.documents.download-all', [$team]))->assertForbidden();
+        Livewire::actingAs($visitor)->test(DocumentLibrary::class, ['team' => $team])->assertForbidden();
+        $this->assertModelExists($document);
     }
 
     public function test_team_with_library_contents_cannot_be_deleted(): void

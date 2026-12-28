@@ -12,8 +12,12 @@ interface DocumentLibraryRepository
 
     public function createFolder(int $teamId, ?int $parentId, string $name): void;
 
+    public function deleteFolder(int $teamId, ?int $parentId, int $folderId): void;
+
     /** @param list<DocumentUploadData> $uploads */
     public function store(int $teamId, ?int $folderId, array $uploads): void;
+
+    public function deleteDocument(int $teamId, ?int $folderId, int $documentId): void;
 
     public function getDocument(int $teamId, int $id): TeamDocument;
 

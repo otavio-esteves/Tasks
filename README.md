@@ -16,7 +16,7 @@ O número ao lado de **Avisos** soma os comunicados publicados e as tarefas venc
 
 Em **Administração → Categorias**, administradores podem cadastrar um checklist padrão por categoria. Adicione, edite ou reordene as etapas e salve a categoria. Ao escolher a categoria em uma nova tarefa, a equipe recebe uma cópia editável dessas etapas. Para remover o modelo, exclua todas as etapas e salve a categoria.
 
-Em **Documentos**, ao lado do botão do menu lateral, membros autenticados podem criar pastas e enviar ou baixar arquivos na biblioteca da equipe atual.
+Em **Documentos**, ao lado do botão do menu lateral, membros autenticados podem criar pastas e enviar ou baixar arquivos na biblioteca da equipe atual. Administradores podem excluir arquivos e pastas vazias pela lixeira ao lado de cada item.
 
 O projeto hoje usa uma Clean Architecture pragmática:
 

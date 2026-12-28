@@ -28,6 +28,9 @@
     @if ($feedback)
         <p role="status" class="mb-4 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-300">{{ $feedback }}</p>
     @endif
+    @error('deletion')
+        <p role="alert" class="mb-4 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{{ $message }}</p>
+    @enderror
 
     @if ($editor)
         @php($creatingFolder = $editor === 'folder')
@@ -173,13 +176,26 @@
                     <h2 id="document-folders-title" class="border-b border-border bg-muted/40 px-4 py-2.5 text-xs font-medium text-muted-foreground">Pastas</h2>
                     <ul class="divide-y divide-border">
                         @foreach ($contents->folders as $folder)
-                            <li wire:key="document-folder-{{ $folder->id }}">
+                            <li wire:key="document-folder-{{ $folder->id }}" class="flex items-center {{ $canDelete ? 'pr-4' : '' }}">
                                 <button type="button" wire:click="openFolder({{ $folder->id }})" wire:loading.attr="disabled" wire:target="pendingFiles, uploadDocuments, openFolder"
-                                    class="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-50">
+                                    class="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left text-sm font-medium transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-50">
                                     <i class="ph-duotone ph-folder shrink-0 text-lg text-muted-foreground" aria-hidden="true"></i>
                                     <span class="min-w-0 flex-1 break-words">{{ $folder->name }}</span>
                                     <i class="ph ph-caret-right shrink-0 text-xs text-muted-foreground" aria-hidden="true"></i>
                                 </button>
+                                @if ($canDelete)
+                                    <button type="button" aria-haspopup="dialog" aria-label="Excluir pasta {{ $folder->name }}" title="Excluir pasta"
+                                        x-on:click="$dispatch('confirm-action', {
+                                            title: 'Excluir pasta?',
+                                            message: @js('A pasta “'.$folder->name.'” será excluída permanentemente. A pasta precisa estar vazia.'),
+                                            label: 'Excluir pasta',
+                                            action: () => $wire.deleteFolder({{ $folder->id }})
+                                        })"
+                                        wire:loading.attr="disabled" wire:target="deleteFolder,deleteDocument,openFolder"
+                                        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
+                                        <i class="ph ph-trash text-base" aria-hidden="true"></i>
+                                    </button>
+                                @endif
                             </li>
                         @endforeach
                     </ul>
@@ -203,6 +219,19 @@
                                     class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-input bg-background text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                                     <i class="ph ph-download-simple text-base" aria-hidden="true"></i>
                                 </a>
+                                @if ($canDelete)
+                                    <button type="button" aria-haspopup="dialog" aria-label="Excluir arquivo {{ $document->name }}" title="Excluir arquivo"
+                                        x-on:click="$dispatch('confirm-action', {
+                                            title: 'Excluir arquivo?',
+                                            message: @js('O arquivo “'.$document->name.'” será excluído permanentemente da biblioteca da equipe.'),
+                                            label: 'Excluir arquivo',
+                                            action: () => $wire.deleteDocument({{ $document->id }})
+                                        })"
+                                        wire:loading.attr="disabled" wire:target="deleteFolder,deleteDocument,openFolder"
+                                        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
+                                        <i class="ph ph-trash text-base" aria-hidden="true"></i>
+                                    </button>
+                                @endif
                             </li>
                         @endforeach
                     </ul>

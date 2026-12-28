@@ -11,4 +11,9 @@ class TeamDocumentPolicy
     {
         return ! session()->get('public_access_authenticated') && $user->can('view', $team);
     }
+
+    public function delete(User $user, Team $team): bool
+    {
+        return $user->isAdmin() && $this->access($user, $team);
+    }
 }

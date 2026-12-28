@@ -4,9 +4,12 @@ namespace App\Livewire\Team;
 
 use App\Application\Documents\CreateDocumentFolder;
 use App\Application\Documents\Data\DocumentUploadData;
+use App\Application\Documents\DeleteDocumentFolder;
+use App\Application\Documents\DeleteTeamDocument;
 use App\Application\Documents\Queries\ListTeamDocuments;
 use App\Application\Documents\StoreTeamDocuments;
 use App\Domain\Documents\Exceptions\DocumentFolderAlreadyExists;
+use App\Domain\Documents\Exceptions\DocumentFolderNotEmpty;
 use App\Models\Team;
 use App\Models\TeamDocument;
 use App\Rules\DocumentFileType;
@@ -118,6 +121,42 @@ class DocumentLibrary extends Component
         $this->feedback = 'Pasta criada.';
     }
 
+    public function deleteFolder(int $folderId, DeleteDocumentFolder $deleteFolder): void
+    {
+        $this->authorize('delete', [TeamDocument::class, $this->team]);
+        $this->feedback = '';
+        $this->resetErrorBag('deletion');
+
+        try {
+            $deleteFolder->handle($this->team->id, $this->folderId, $folderId);
+            $this->feedback = 'Pasta excluída.';
+        } catch (DocumentFolderNotEmpty $exception) {
+            $this->addError('deletion', $exception->getMessage());
+        } catch (ModelNotFoundException) {
+            abort(404);
+        } catch (Throwable $exception) {
+            report($exception);
+            $this->addError('deletion', 'Não foi possível excluir a pasta. Tente novamente.');
+        }
+    }
+
+    public function deleteDocument(int $documentId, DeleteTeamDocument $deleteDocument): void
+    {
+        $this->authorize('delete', [TeamDocument::class, $this->team]);
+        $this->feedback = '';
+        $this->resetErrorBag('deletion');
+
+        try {
+            $deleteDocument->handle($this->team->id, $this->folderId, $documentId);
+            $this->feedback = 'Arquivo excluído.';
+        } catch (ModelNotFoundException) {
+            abort(404);
+        } catch (Throwable $exception) {
+            report($exception);
+            $this->addError('deletion', 'Não foi possível excluir o arquivo. Tente novamente.');
+        }
+    }
+
     public function uploadDocuments(StoreTeamDocuments $storeTeamDocuments): void
     {
         $this->authorizeLibraryAccess();
@@ -168,11 +207,24 @@ class DocumentLibrary extends Component
 
         try {
             $contents = $listTeamDocuments->handle($this->team->id, $this->folderId);
+            $reload = false;
+            foreach (['documentFoldersPage' => $contents->folders, 'teamDocumentsPage' => $contents->documents] as $pageName => $list) {
+                if ($list->currentPage() > $list->lastPage()) {
+                    $this->setPage($list->lastPage(), $pageName);
+                    $reload = true;
+                }
+            }
+            if ($reload) {
+                $contents = $listTeamDocuments->handle($this->team->id, $this->folderId);
+            }
         } catch (ModelNotFoundException) {
             abort(404);
         }
 
-        return view('livewire.team.document-library', ['contents' => $contents]);
+        return view('livewire.team.document-library', [
+            'contents' => $contents,
+            'canDelete' => auth()->user()->can('delete', [TeamDocument::class, $this->team]),
+        ]);
     }
 
     private function authorizeLibraryAccess(): void
