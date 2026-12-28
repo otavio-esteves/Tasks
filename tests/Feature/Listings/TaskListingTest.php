@@ -20,6 +20,36 @@ class TaskListingTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_deleting_the_last_task_on_the_page_returns_to_the_last_available_page(): void
+    {
+        $team = Team::factory()->create();
+        $user = User::factory()->forTeam($team)->create();
+        $category = Category::factory()->for($team)->create();
+        $tasks = Task::factory()->forCategory($category)->count(16)->create();
+
+        Livewire::actingAs($user)->test(TaskManager::class, ['team' => $team])
+            ->call('nextPage')->assertViewHas('tasks', fn ($list) => $list->count() === 1)
+            ->call('delete', $tasks->first()->id)->assertSet('paginators.page', 1)
+            ->assertViewHas('tasks', fn ($list) => $list->count() === 15 && $list->currentPage() === 1)
+            ->assertDontSee('Nenhuma tarefa encontrada.');
+    }
+
+    public function test_status_change_rechecks_the_filtered_page_and_handles_an_empty_list(): void
+    {
+        $team = Team::factory()->create();
+        $user = User::factory()->forTeam($team)->create();
+        $category = Category::factory()->for($team)->create();
+        $tasks = Task::factory()->forCategory($category)->withStatus(TaskStatus::Pending)->count(16)->create();
+
+        $panel = Livewire::actingAs($user)->test(TaskManager::class, ['team' => $team])
+            ->call('applyQuickFilter', 'pending')->call('nextPage')
+            ->call('cycleStatus', $tasks->first()->id)->assertSet('paginators.page', 1)
+            ->assertSet('quickFilter', 'pending')->assertViewHas('tasks', fn ($list) => $list->count() === 15);
+
+        $panel->set('search', $tasks->last()->code)->call('delete', $tasks->last()->id)
+            ->assertSet('paginators.page', 1)->assertViewHas('tasks', fn ($list) => $list->total() === 0);
+    }
+
     public function test_assignee_picker_pages_searches_and_keeps_selected_members_in_scope(): void
     {
         $team = Team::factory()->create();

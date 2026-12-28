@@ -16,6 +16,20 @@ class MyWorkTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_filtered_my_work_returns_to_the_first_page_after_a_status_change(): void
+    {
+        $team = Team::factory()->create();
+        $user = User::factory()->forTeam($team)->create();
+        $tasks = Task::factory()->forTeam($team)->withStatus(TaskStatus::Pending)->count(16)->create();
+        $user->assignedTasks()->attach($tasks->modelKeys());
+
+        Livewire::actingAs($user)->test(TaskManager::class, ['team' => $team])
+            ->call('selectPanel', 'my-work')->call('toggleMyWorkStatus', 'pending')
+            ->call('nextPage', 'myWorkPage')->assertSet('paginators.myWorkPage', 2)
+            ->call('cycleMyWorkStatus', $team->id, $tasks->first()->id)
+            ->assertSet('paginators.myWorkPage', 1)->assertViewHas('myTasks', fn ($list) => $list->count() === 15);
+    }
+
     public function test_my_work_lists_only_tasks_assigned_to_user_in_their_teams(): void
     {
         $primaryTeam = Team::factory()->create();

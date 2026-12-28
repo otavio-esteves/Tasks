@@ -930,11 +930,27 @@ class TaskManager extends Component
         $currentUser = auth()->user();
         $isPublicVisitor = (bool) session()->get('public_access_authenticated');
         $includePeriods = $this->activePanel === 'indicators';
-        $listing = in_array($this->activePanel, ['tasks', 'indicators'], true)
-            ? $listTasks->handle($this->team->id, $this->search, $this->listFilters($includePeriods), 15, $includePeriods)
-            : new TaskListResult(new LengthAwarePaginator([], 0, 15), [
+        if (in_array($this->activePanel, ['tasks', 'indicators'], true)) {
+            $filters = $this->listFilters($includePeriods);
+            $listing = $listTasks->handle($this->team->id, $this->search, $filters, 15, $includePeriods);
+            if ($listing->tasks->currentPage() > $listing->tasks->lastPage()) {
+                $this->setPage($listing->tasks->lastPage());
+                $listing = $listTasks->handle($this->team->id, $this->search, $filters, 15, $includePeriods);
+            }
+        } else {
+            $listing = new TaskListResult(new LengthAwarePaginator([], 0, 15), [
                 'total' => 0, 'urgent' => 0, 'overdue' => 0, 'in_progress' => 0, 'completed' => 0,
             ], []);
+        }
+
+        $myTasks = new LengthAwarePaginator([], 0, 15);
+        if ($this->activePanel === 'my-work' && ! $isPublicVisitor) {
+            $myTasks = $listMyTasks->handle($currentUser, statuses: $this->myWorkStatuses);
+            if ($myTasks->currentPage() > $myTasks->lastPage()) {
+                $this->setPage($myTasks->lastPage(), 'myWorkPage');
+                $myTasks = $listMyTasks->handle($currentUser, statuses: $this->myWorkStatuses);
+            }
+        }
 
         $history = null;
         if ($this->historyOpen && $this->form->taskId && ! $isPublicVisitor) {
