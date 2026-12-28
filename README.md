@@ -90,6 +90,8 @@ Administradores gerenciam os vínculos em **Sistema → Usuários**. `users.team
 
 Em **Sistema → Acesso**, o administrador pode habilitar a leitura sem login com uma conta comum vinculada a uma equipe. Visitantes podem consultar os avisos gerais, as tarefas e os indicadores da equipe principal dessa conta. Relatórios, histórico, anexos, documentos e alterações exigem login.
 
+Ao trocar a equipe principal dessa conta em **Sistema → Usuários**, confirme qual equipe ficará disponível aos visitantes. A inclusão de uma equipe adicional preserva a equipe pública atual.
+
 Regras atuais:
 
 - admin acessa áreas administrativas e qualquer painel de tarefas;
