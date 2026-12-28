@@ -959,16 +959,15 @@ class TaskManager extends Component
         }
         foreach ($history ?? [] as $entry) {
             $changes = $entry['metadata']['assignee_ids'] ?? [];
-            $ids = [...$ids, ...($changes['from'] ?? []), ...($changes['to'] ?? [])];
+            $historyIds = [...($changes['from'] ?? []), ...($changes['to'] ?? [])];
+            $ids = [...$ids, ...array_diff($historyIds, array_keys($changes['names'] ?? []))];
         }
         $ids = array_unique(array_map('intval', $ids));
 
         return view('livewire.team.task-manager', [
             'history' => $history,
             'tasks' => $listing->tasks,
-            'myTasks' => $this->activePanel === 'my-work' && ! $isPublicVisitor
-                ? $listMyTasks->handle($currentUser, statuses: $this->myWorkStatuses)
-                : new LengthAwarePaginator([], 0, 15),
+            'myTasks' => $myTasks,
             'summary' => $listing->summary,
             'monthlyTasks' => $listing->monthlyTasks,
             'categories' => $needsFilters || $needsEditor ? $this->team->categories : collect(),

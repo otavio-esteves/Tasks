@@ -154,6 +154,7 @@ class EloquentUserRepository implements UserRepository
             $this->lockAdministrators();
             $user = User::query()->lockForUpdate()->findOrFail($userId);
             $this->ensureAnotherAdministratorRemains($user);
+            $this->removeAssignments($user, [], null);
             $user->delete();
         });
     }
@@ -197,28 +198,7 @@ class EloquentUserRepository implements UserRepository
             }
             $additionalTeamIds = array_values(array_diff($teamIds, [$primaryTeamId]));
 
-            $tasks = Task::withTrashed()
-                ->whereHas('assignees', fn ($query) => $query->whereKey($user->id))
-                ->whereNotIn('tasks.team_id', $teamIds)
-                ->orderBy('tasks.id')
-                ->lockForUpdate()
-                ->with('assignees:id')
-                ->get();
-
-            foreach ($tasks as $task) {
-                $previousAssigneeIds = $task->assignees->pluck('id')->map(fn ($id): int => (int) $id)->all();
-                $task->assignees()->detach($user->id);
-                $task->histories()->create([
-                    'description' => 'Responsável removido após mudança de equipe.',
-                    'user_id' => $actorId,
-                    'metadata' => [
-                        'assignee_ids' => [
-                            'from' => $previousAssigneeIds,
-                            'to' => array_values(array_diff($previousAssigneeIds, [$user->id])),
-                        ],
-                    ],
-                ]);
-            }
+            $this->removeAssignments($user, $teamIds, $actorId);
 
             $user->team_id = $primaryTeamId;
             $user->save();
@@ -226,6 +206,41 @@ class EloquentUserRepository implements UserRepository
 
             return $user->refresh();
         });
+    }
+
+    /** @param list<int> $retainedTeamIds */
+    private function removeAssignments(User $user, array $retainedTeamIds, ?int $actorId): void
+    {
+        $tasks = Task::withTrashed()
+            ->whereHas('assignees', fn ($query) => $query->whereKey($user->id))
+            ->whereNotIn('tasks.team_id', $retainedTeamIds)
+            ->orderBy('tasks.id')
+            ->lockForUpdate()
+            ->with('assignees:id,name')
+            ->get();
+
+        foreach ($tasks as $task) {
+            $previousAssigneeIds = $task->assignees->pluck('id')->map(fn ($id): int => (int) $id)->all();
+            $names = $task->assignees->pluck('name', 'id')->all();
+            if ($actorId === null) {
+                unset($names[$user->id]);
+            }
+
+            $task->assignees()->detach($user->id);
+            $task->histories()->create([
+                'description' => $actorId === null
+                    ? 'Responsável removido após exclusão da conta.'
+                    : 'Responsável removido após mudança de equipe.',
+                'user_id' => $actorId,
+                'metadata' => [
+                    'assignee_ids' => [
+                        'from' => $previousAssigneeIds,
+                        'to' => array_values(array_diff($previousAssigneeIds, [$user->id])),
+                        'names' => $names,
+                    ],
+                ],
+            ]);
+        }
     }
 
     /**

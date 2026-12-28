@@ -1920,7 +1920,7 @@
                                             @foreach($item['metadata'] as $key => $diff)
                                                 @if($key !== 'checklist')
                                                     @php
-                                                        $formatHistoryValue = static function (mixed $value) use ($key, $users): string {
+                                                        $formatHistoryValue = static function (mixed $value) use ($key, $users, $diff): string {
                                                             if (! is_array($value)) {
                                                                 if (in_array($key, ['start_date', 'due_date'], true)
                                                                     && preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:[ T]|$)/', (string) $value, $parts)) {
@@ -1932,8 +1932,7 @@
 
                                                             if ($key === 'assignee_ids') {
                                                                 return collect($value)
-                                                                    ->map(fn ($id) => $users->firstWhere('id', (int) $id)?->name)
-                                                                    ->filter()
+                                                                    ->map(fn ($id) => $diff['names'][$id] ?? $users->firstWhere('id', (int) $id)?->name ?? 'Responsável removido')
                                                                     ->join(', ') ?: 'Sem responsável';
                                                             }
 

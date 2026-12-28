@@ -10,6 +10,7 @@ use App\Application\Users\Data\CreateUserData;
 use App\Application\Users\Queries\ListTeamUsers;
 use App\Domain\Users\Exceptions\InvalidUserTeam;
 use App\Livewire\Admin\UserManager;
+use App\Livewire\Team\TaskManager;
 use App\Models\SystemSetting;
 use App\Models\Task;
 use App\Models\Team;
@@ -90,6 +91,23 @@ class UserManagerTest extends TestCase
             }
         });
 
+    }
+
+    public function test_history_retains_the_name_of_the_transferred_assignee(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $team = Team::factory()->create();
+        $member = User::factory()->forTeam($team)->create(['name' => 'Responsável anterior']);
+        $task = Task::factory()->forTeam($team)->create();
+        $task->assignees()->attach($member);
+
+        app(ChangeUserTeams::class)->handle($member->id, [Team::factory()->create()->id], $admin->id);
+        $member->update(['name' => 'Novo nome']);
+        $this->assertSame([$member->id], $task->histories()->first()->metadata['assignee_ids']['from']);
+
+        Livewire::actingAs($admin)->test(TaskManager::class, ['team' => $team])
+            ->call('edit', $task->id)->call('openHistory')
+            ->assertSee('Responsável anterior')->assertDontSee('Novo nome')->assertSee('Sem responsável');
     }
 
     public function test_user_list_is_paginated_and_search_resets_the_page(): void

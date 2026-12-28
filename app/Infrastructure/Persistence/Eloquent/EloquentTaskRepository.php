@@ -155,9 +155,15 @@ class EloquentTaskRepository implements TaskRepository
 
             $newAssigneeIds = collect($data->assigneeIds)->sort()->values()->all();
             if ($oldAssigneeIds !== $newAssigneeIds) {
+                $names = $task->assignees->pluck('name', 'id')->all();
                 $task->assignees()->sync($newAssigneeIds);
+                $task->load('assignees:id,name');
                 $logs[] = 'Responsáveis pela tarefa atualizados.';
-                $metadata['assignee_ids'] = ['from' => $oldAssigneeIds, 'to' => $newAssigneeIds];
+                $metadata['assignee_ids'] = [
+                    'from' => $oldAssigneeIds,
+                    'to' => $newAssigneeIds,
+                    'names' => $names + $task->assignees->pluck('name', 'id')->all(),
+                ];
             }
 
             if ($checklistChange !== null) {

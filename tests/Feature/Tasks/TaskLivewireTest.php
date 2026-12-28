@@ -547,6 +547,23 @@ class TaskLivewireTest extends TestCase
         ]);
     }
 
+    public function test_legacy_assignee_history_distinguishes_a_deleted_user_from_an_empty_list(): void
+    {
+        $team = Team::factory()->create();
+        $member = User::factory()->forTeam($team)->create();
+        $former = User::factory()->forTeam($team)->create();
+        $task = Task::factory()->forTeam($team)->create();
+        $task->histories()->create([
+            'description' => 'Mudança de responsáveis',
+            'metadata' => ['assignee_ids' => ['from' => [$former->id], 'to' => []]],
+        ]);
+        $former->delete();
+
+        Livewire::actingAs($member)->test(TaskManager::class, ['team' => $team])
+            ->call('edit', $task->id)->call('openHistory')
+            ->assertSee('Responsável removido')->assertSee('Sem responsável');
+    }
+
     public function test_assignee_changes_render_history_without_view_error(): void
     {
         $team = Team::factory()->create();
@@ -570,6 +587,7 @@ class TaskLivewireTest extends TestCase
             ->assertSee('Responsável visível')
             ->assertSee('Responsáveis pela tarefa atualizados.');
 
+        $this->assertSame('Responsável visível', $task->histories()->first()->metadata['assignee_ids']['names'][$assignee->id]);
         $this->assertDatabaseHas('task_user', [
             'task_id' => $task->id,
             'user_id' => $assignee->id,

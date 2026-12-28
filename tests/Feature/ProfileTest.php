@@ -4,9 +4,12 @@ namespace Tests\Feature;
 
 use App\Application\System\Data\SystemAccessData;
 use App\Application\System\UpdateSystemAccess;
+use App\Livewire\Team\TaskManager;
+use App\Models\Task;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Livewire\Volt\Volt;
 use Tests\TestCase;
 
@@ -102,6 +105,26 @@ class ProfileTest extends TestCase
 
         $this->assertGuest();
         $this->assertNull($user->fresh());
+    }
+
+    public function test_account_deletion_logs_removed_assignments_and_keeps_other_assignees(): void
+    {
+        $team = Team::factory()->create();
+        $user = User::factory()->forTeam($team)->create(['name' => 'Conta excluída']);
+        $colleague = User::factory()->forTeam($team)->create(['name' => 'Colega ativo']);
+        $task = Task::factory()->forTeam($team)->create();
+        $task->assignees()->attach([$user->id, $colleague->id]);
+
+        $this->actingAs($user);
+        Volt::test('profile.delete-user-form')->set('password', 'password')->call('deleteUser')->assertHasNoErrors();
+        $this->assertSame([$colleague->id], $task->assignees()->pluck('users.id')->all());
+        $change = $task->histories()->first()->metadata['assignee_ids'];
+        $this->assertEqualsCanonicalizing([$user->id, $colleague->id], $change['from']);
+        $this->assertSame([$colleague->id], $change['to']);
+        $this->assertArrayNotHasKey($user->id, $change['names']);
+        Livewire::actingAs($colleague)->test(TaskManager::class, ['team' => $team])
+            ->call('edit', $task->id)->call('openHistory')
+            ->assertSee('Responsável removido após exclusão da conta.')->assertSee('Colega ativo')->assertDontSee('Conta excluída');
     }
 
     public function test_correct_password_must_be_provided_to_delete_account(): void
