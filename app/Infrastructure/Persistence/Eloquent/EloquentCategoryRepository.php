@@ -4,16 +4,20 @@ namespace App\Infrastructure\Persistence\Eloquent;
 
 use App\Application\Categories\Contracts\CategoryRepository;
 use App\Application\Categories\Data\CategoryMutationData;
+use App\Application\Teams\Contracts\TeamRepository;
 use App\Domain\Categories\DefaultChecklists;
 use App\Domain\Categories\Exceptions\CategoryEditConflict;
 use App\Domain\Categories\Exceptions\CategoryHasActiveTasks;
 use App\Domain\Categories\Exceptions\CategoryNotFound;
+use App\Domain\Teams\Exceptions\TeamNotFound;
 use App\Models\Category;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
 class EloquentCategoryRepository implements CategoryRepository
 {
+    public function __construct(private readonly TeamRepository $teams) {}
+
     public function belongsToTeam(int $categoryId, int $teamId): bool
     {
         return Category::query()
@@ -54,6 +58,10 @@ class EloquentCategoryRepository implements CategoryRepository
     public function save(?Category $category, CategoryMutationData $data, string $slug): Category
     {
         return DB::transaction(function () use ($category, $data, $slug): Category {
+            if (! $this->teams->lockActiveTeams([$data->teamId])) {
+                throw new TeamNotFound;
+            }
+
             if ($category === null) {
                 $category = new Category;
             } else {

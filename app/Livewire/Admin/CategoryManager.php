@@ -12,6 +12,7 @@ use App\Domain\Categories\Exceptions\CategoryHasActiveTasks;
 use App\Domain\Categories\Exceptions\CategoryNotFound;
 use App\Domain\Categories\Exceptions\CategorySlugAlreadyExists;
 use App\Domain\Categories\Exceptions\InvalidCategoryChecklist;
+use App\Domain\Teams\Exceptions\TeamNotFound;
 use App\Livewire\Concerns\InteractsWithFriendlyExceptions;
 use App\Livewire\Forms\CategoryForm;
 use App\Models\Category;
@@ -86,7 +87,7 @@ class CategoryManager extends Component
             $this->addError('form.conflict', $e->getMessage());
         } catch (InvalidCategoryChecklist $e) {
             $this->addError('form.defaultChecklist', $e->getMessage());
-        } catch (CategoryHasActiveTasks $e) {
+        } catch (CategoryHasActiveTasks|TeamNotFound $e) {
             $this->addError('form.team_id', $e->getMessage());
         } catch (CategorySlugAlreadyExists $e) {
             $this->addError('form.name', $e->getMessage());

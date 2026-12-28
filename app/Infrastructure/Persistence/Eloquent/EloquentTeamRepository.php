@@ -39,6 +39,14 @@ class EloquentTeamRepository implements TeamRepository
         return Team::query()->find($teamId);
     }
 
+    public function lockActiveTeams(array $teamIds): bool
+    {
+        // A exclusão usa FOR UPDATE na mesma linha antes de consultar as dependências.
+        $lockedIds = Team::query()->whereKey($teamIds)->orderBy('id')->sharedLock()->pluck('id')->all();
+
+        return count($lockedIds) === count($teamIds);
+    }
+
     public function nameOrSlugExists(string $name, string $slug, ?int $ignoreTeamId = null): bool
     {
         return Team::withTrashed()

@@ -34,6 +34,7 @@ use App\Domain\Tasks\Exceptions\InvalidTaskStatusTransition;
 use App\Domain\Tasks\Exceptions\TaskEditConflict;
 use App\Domain\Tasks\Exceptions\TaskNotFound;
 use App\Domain\Tasks\TaskStatus;
+use App\Domain\Teams\Exceptions\TeamNotFound;
 use App\Livewire\Actions\Logout;
 use App\Livewire\Concerns\InteractsWithFriendlyExceptions;
 use App\Livewire\Forms\TaskForm;
@@ -305,7 +306,7 @@ class TaskManager extends Component
             $this->updatingFormCategoryId($category->id);
             $this->form->categoryId = $category->id;
             $this->newCategoryName = '';
-        } catch (CategorySlugAlreadyExists $e) {
+        } catch (CategorySlugAlreadyExists|TeamNotFound $e) {
             $this->addError('newCategoryName', $e->getMessage());
         } catch (Throwable $e) {
             report($e);

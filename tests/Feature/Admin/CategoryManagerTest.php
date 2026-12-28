@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Application\Teams\DeleteTeam;
 use App\Livewire\Admin\CategoryManager;
 use App\Livewire\Team\TaskManager;
 use App\Models\Category;
@@ -9,12 +10,46 @@ use App\Models\Task;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\TestCase;
 
 class CategoryManagerTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_category_cannot_be_saved_if_the_team_is_deleted_after_validation(): void
+    {
+        $team = Team::factory()->create();
+        $panel = Livewire::actingAs(User::factory()->admin()->create())->test(CategoryManager::class)
+            ->call('create')->set('form.team_id', $team->id)->set('form.name', 'Categoria de teste');
+
+        $deleted = false;
+        DB::listen(function ($event) use ($team, &$deleted): void {
+            if (! $deleted && str_contains($event->sql, 'count(*) as aggregate from "teams"')) {
+                $deleted = true;
+                app(DeleteTeam::class)->handle($team->id);
+            }
+        });
+
+        $panel->call('store')->assertHasErrors('form.team_id')->assertSet('isModalOpen', true)
+            ->assertSet('form.name', 'Categoria de teste');
+        $this->assertSoftDeleted($team);
+        $this->assertDatabaseMissing('categories', ['team_id' => $team->id]);
+    }
+
+    public function test_legacy_category_with_a_deleted_team_can_be_reassigned(): void
+    {
+        $category = Category::factory()->create();
+        $category->team->delete();
+        $destination = Team::factory()->create();
+
+        Livewire::actingAs(User::factory()->admin()->create())->test(CategoryManager::class)
+            ->assertSee('Equipe excluída')
+            ->call('edit', $category->id)->set('form.team_id', $destination->id)->call('store')
+            ->assertHasNoErrors()->assertSee($destination->name);
+        $this->assertSame($destination->id, $category->refresh()->team_id);
+    }
 
     public function test_admin_can_create_update_and_delete_category_through_livewire(): void
     {

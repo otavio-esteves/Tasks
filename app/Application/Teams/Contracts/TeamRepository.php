@@ -15,6 +15,9 @@ interface TeamRepository
 
     public function findById(int $teamId): ?Team;
 
+    /** @param list<int> $teamIds */
+    public function lockActiveTeams(array $teamIds): bool;
+
     public function nameOrSlugExists(string $name, string $slug, ?int $ignoreTeamId = null): bool;
 
     public function save(?Team $team, TeamMutationData $data, string $slug): Team;

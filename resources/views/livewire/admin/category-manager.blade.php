@@ -52,7 +52,7 @@
                                 <td class="px-4 py-3">
                                     <span class="inline-flex items-center gap-1.5 rounded-md border border-border bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
                                         <i class="ph ph-users-three" aria-hidden="true"></i>
-                                        {{ $category->team->name }}
+                                        {{ $category->team?->name ?? 'Equipe excluída' }}
                                     </span>
                                 </td>
                                 <td class="px-4 py-3">
@@ -97,7 +97,7 @@
                 @forelse($categories as $category)
                     <article wire:key="category-card-{{ $category->id }}" class="space-y-3 px-4 py-3">
                         <div class="min-w-0"><h2 class="truncate text-sm font-medium">{{ $category->name }}</h2><p class="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{{ $category->description ?: 'Sem descrição informada.' }}</p></div>
-                        <span class="inline-flex max-w-full items-center gap-1.5 truncate rounded-md border border-border bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground"><i class="ph ph-users-three shrink-0" aria-hidden="true"></i><span class="truncate">{{ $category->team->name }}</span></span>
+                        <span class="inline-flex max-w-full items-center gap-1.5 truncate rounded-md border border-border bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground"><i class="ph ph-users-three shrink-0" aria-hidden="true"></i><span class="truncate">{{ $category->team?->name ?? 'Equipe excluída' }}</span></span>
                         <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-2">
                             <button type="button" wire:click="edit({{ $category->id }})" x-on:click="opener = $el" aria-haspopup="dialog" class="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-input bg-background text-xs font-medium text-foreground shadow-sm"><i class="ph ph-pencil-simple" aria-hidden="true"></i>Editar</button>
                             <button type="button" aria-haspopup="dialog" aria-label="Excluir categoria {{ $category->name }}"

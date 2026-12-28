@@ -8,6 +8,6 @@ class TeamNotFound extends RuntimeException
 {
     public function __construct()
     {
-        parent::__construct('Equipe nao encontrada.');
+        parent::__construct('Equipe não encontrada.');
     }
 }
